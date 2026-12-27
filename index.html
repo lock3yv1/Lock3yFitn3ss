@@ -274,8 +274,8 @@
   <div class="toast" id="toast">Saved!</div>
 
   <script>
-    const STORAGE_KEY = 'ppl_standalone_v3';
-    const PREV_KEYS = ['ppl_standalone_v2', 'ppl_standalone_v1'];
+    const STORAGE_KEY = 'ppl_standalone_v4';
+    const PREV_KEYS = ['ppl_standalone_v3', 'ppl_standalone_v2', 'ppl_standalone_v1'];
     const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const TODAY_IDX = new Date().getDay();
     const TODAY_NAME = DAYS[TODAY_IDX];
@@ -357,7 +357,7 @@
       dayKey: TODAY_DATE_KEY,
       activeTab: 'home',
       checkinSub: 'today',
-      targets: { kcal: 2700, p: 210, c: 240, f: 95, waterMl: 3000, steps: 8000, sleepHrs: 7.5 },
+      targets: { kcal: 2700, p: 210, c: 240, f: 95, waterMl: 3500, steps: 8000, sleepHrs: 7.5 },
       workouts: {
         0: {
           title: 'Push A',
@@ -406,6 +406,7 @@
       sleepHrs: 0,
       sleepQual: 0,
       jointFlag: false,
+      bicarbFlag: false,
       morningChecklist: [
         { id: 'mc1', label: 'Water + electrolytes before caffeine', done: false },
         { id: 'mc2', label: 'Creatine + morning vitamins', done: false },
@@ -438,19 +439,20 @@
           ...parsed,
           activeTab: 'home',
           checkinSub: parsed.checkinSub === 'weekly' ? 'weekly' : 'today',
-          targets: { ...base.targets, ...(parsed.targets || {}) },
+          targets: { ...base.targets, ...(parsed.targets || {}), waterMl: 3500 },
           workouts: { ...base.workouts, ...(parsed.workouts || {}) },
           morningChecklist: Array.isArray(parsed.morningChecklist) && parsed.morningChecklist.length
             ? parsed.morningChecklist
-            : (Array.isArray(parsed.morningGate) && parsed.morningGate.length ? parsed.morningGate.slice(0, 3) : base.morningChecklist),
+            : base.morningChecklist,
           nightChecklist: Array.isArray(parsed.nightChecklist) && parsed.nightChecklist.length
             ? parsed.nightChecklist
-            : (Array.isArray(parsed.nightRitual) && parsed.nightRitual.length ? parsed.nightRitual.slice(0, 3) : base.nightChecklist),
+            : base.nightChecklist,
           waterMl: typeof parsed.waterMl === 'number' ? parsed.waterMl : 0,
           steps: typeof parsed.steps === 'number' ? parsed.steps : 0,
           sleepHrs: typeof parsed.sleepHrs === 'number' ? parsed.sleepHrs : 0,
           sleepQual: typeof parsed.sleepQual === 'number' ? parsed.sleepQual : 0,
-          jointFlag: Boolean(parsed.jointFlag)
+          jointFlag: Boolean(parsed.jointFlag),
+          bicarbFlag: Boolean(parsed.bicarbFlag)
         };
         if (parsed.dayKey && parsed.dayKey !== TODAY_DATE_KEY) {
           merged.dayKey = TODAY_DATE_KEY;
@@ -458,6 +460,7 @@
           merged.steps = 0;
           merged.sleepHrs = 0;
           merged.sleepQual = 0;
+          merged.bicarbFlag = false;
           merged.meals = merged.meals.map(m => ({ ...m, done: false }));
           merged.snacks = [];
           merged.morningChecklist = merged.morningChecklist.map(c => ({ ...c, done: false }));
@@ -482,6 +485,10 @@
     let editingExId = null;
     let draftSets = null;
 
+    function getWaterGoalMl() {
+      return state.bicarbFlag ? 4000 : state.targets.waterMl;
+    }
+
     function getMacroTotals() {
       const doneMeals = state.meals.filter(m => m.done);
       const totals = { kcal: 0, p: 0, c: 0, f: 0 };
@@ -497,11 +504,13 @@
     function getCoachFlags() {
       const flags = [];
       const totals = getMacroTotals();
+      const waterGoal = getWaterGoalMl();
       if (totals.p < state.targets.p * 0.75) flags.push(`Protein behind (${totals.p}g / ${state.targets.p}g).`);
-      if (state.waterMl < 2000) flags.push(`Hydration low (${(state.waterMl / 1000).toFixed(2)}L).`);
+      if (state.waterMl < waterGoal * 0.65) flags.push(`Hydration low (${(state.waterMl / 1000).toFixed(2)}L / ${(waterGoal / 1000).toFixed(1)}L).`);
       if (state.sleepHrs > 0 && state.sleepHrs < 7) flags.push(`Sleep short (${state.sleepHrs}h). Under 7h blunts recovery.`);
       if (state.steps > 0 && state.steps < 6000) flags.push(`Steps low (${state.steps}).`);
       if (state.jointFlag) flags.push(`Joint/deload tax active — protect shoulders, elbows & back.`);
+      if (state.bicarbFlag) flags.push(`Bicarb test active — 4.0L water floor; ignore temporary scale water jump tomorrow.`);
       const entries = state.weighIns;
       if (entries.length >= 2) {
         const prev = entries[entries.length - 2];
@@ -535,6 +544,7 @@
       const totalSets = (todayW.exercises || []).reduce((acc, ex) => acc + ex.sets.length, 0);
       const latest = state.weighIns[state.weighIns.length - 1];
       const t = state.targets;
+      const waterGoal = getWaterGoalMl();
 
       return `
         <div class="banner">
@@ -561,8 +571,8 @@
           </div>
           <div class="macro-box">
             <div class="macro-label">Water</div>
-            <div class="macro-val">${(state.waterMl / 1000).toFixed(1)}L<span>/${(t.waterMl / 1000).toFixed(1)}L</span></div>
-            <div class="bar"><div style="width:${Math.min(100, Math.round((state.waterMl / t.waterMl) * 100))}%;background:#06b6d4"></div></div>
+            <div class="macro-val">${(state.waterMl / 1000).toFixed(1)}L<span>/${(waterGoal / 1000).toFixed(1)}L</span></div>
+            <div class="bar"><div style="width:${Math.min(100, Math.round((state.waterMl / waterGoal) * 100))}%;background:#06b6d4"></div></div>
           </div>
         </div>
 
@@ -579,7 +589,7 @@
 
         <div class="audit-box ${flags.length ? 'flag' : 'ok'}">
           <div class="macro-label" style="color:${flags.length ? '#fca5a5' : 'var(--accent)'};">
-            ${flags.length ? 'Coach Audit — Standards Missed' : 'Coach Audit — On Standard'}
+            ${flags.length ? 'Coach Audit — Watchouts' : 'Coach Audit — On Standard'}
           </div>
           ${flags.length
             ? `<ul>${flags.map(f => `<li>${f}</li>`).join('')}</ul>`
@@ -658,7 +668,7 @@
           <div>
             <span class="tag">${isRest ? 'Rest Day Protocol' : 'Training Day Protocol'}</span>
             <h2>${TODAY_NAME} Macros</h2>
-            <p>${isRest ? 'Keep protein at 210g; trim extra carbs/fats.' : 'Fuel for overload; adjust portions honestly.'}</p>
+            <p>${isRest ? 'Keep protein at 210g; trim extra carbs/fats.' : 'Fuel for overload; log sauces and oils honestly.'}</p>
           </div>
         </div>
         <div class="macro-grid">
@@ -763,9 +773,10 @@
           </div>`;
       }
 
+      const waterGoal = getWaterGoalMl();
       const waterL = (state.waterMl / 1000).toFixed(2);
-      const goalL = (state.targets.waterMl / 1000).toFixed(1);
-      const waterPct = Math.min(100, Math.round((state.waterMl / state.targets.waterMl) * 100));
+      const goalL = (waterGoal / 1000).toFixed(1);
+      const waterPct = Math.min(100, Math.round((state.waterMl / waterGoal) * 100));
 
       return subTabs + `
         <div class="banner">
@@ -774,9 +785,14 @@
             <h2>${state.sleepHrs ? state.sleepHrs + 'h Sleep' : 'Sleep Unlogged'}</h2>
             <p>Water ${waterL}L/${goalL}L • Steps ${state.steps || 0}</p>
           </div>
-          <button class="btn ${state.jointFlag ? 'btn-warn' : ''}" onclick="toggleJoint()">
-            ${state.jointFlag ? '⚠ Joint Tax' : 'Joints OK'}
-          </button>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            <button class="btn btn-sm ${state.jointFlag ? 'btn-warn' : ''}" onclick="toggleJoint()">
+              ${state.jointFlag ? '⚠ Joint Tax' : 'Joints OK'}
+            </button>
+            <button class="btn btn-sm ${state.bicarbFlag ? 'btn-blue' : ''}" onclick="toggleBicarb()">
+              ${state.bicarbFlag ? '🧪 Bicarb ON' : 'Bicarb Off'}
+            </button>
+          </div>
         </div>
 
         <div class="card">
@@ -804,7 +820,7 @@
         <div class="card">
           <div class="water-row">
             <div>
-              <div class="macro-label">Water Intake</div>
+              <div class="macro-label">Water Intake ${state.bicarbFlag ? '(Bicarb +0.5L)' : ''}</div>
               <div style="font-size:16px;font-weight:700;">${waterL}L <span style="font-size:12px;color:var(--muted);font-weight:500;">/ ${goalL}L</span></div>
             </div>
             <div class="water-btns">
@@ -890,6 +906,12 @@
     }
     function setSleepQual(n) { state.sleepQual = n; saveState(); render(); }
     function toggleJoint() { state.jointFlag = !state.jointFlag; saveState(); render(); }
+    function toggleBicarb() {
+      state.bicarbFlag = !state.bicarbFlag;
+      saveState();
+      showToast(state.bicarbFlag ? 'Bicarb ON — 4.0L water' : 'Bicarb OFF — 3.5L water');
+      render();
+    }
     function toggleList(key, id) {
       const item = state[key].find(x => x.id === id); if (item) item.done = !item.done; saveState(); render();
     }
