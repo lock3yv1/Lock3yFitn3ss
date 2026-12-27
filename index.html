@@ -274,8 +274,8 @@
   <div class="toast" id="toast">Saved!</div>
 
   <script>
-    const STORAGE_KEY = 'ppl_standalone_v4';
-    const PREV_KEYS = ['ppl_standalone_v3', 'ppl_standalone_v2', 'ppl_standalone_v1'];
+    const STORAGE_KEY = 'ppl_standalone_v5';
+    const PREV_KEYS = ['ppl_standalone_v4', 'ppl_standalone_v3', 'ppl_standalone_v2', 'ppl_standalone_v1'];
     const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const TODAY_IDX = new Date().getDay();
     const TODAY_NAME = DAYS[TODAY_IDX];
@@ -386,7 +386,7 @@
         6: { title: 'Rest / Active Recovery', sub: '30–40 min incline walk optional', finished: false, exercises: [] }
       },
       meals: [
-        { id: 'meal1', name: '5:15 AM Shake: 1.5–2 Whey + 55g Milled Oats + Banana + Milk', kcal: 680, p: 54, c: 78, f: 12, done: false },
+        { id: 'meal1', name: 'Post-Gym Shake: Whey + 55g Milled Oats + Banana + Milk', kcal: 680, p: 54, c: 78, f: 12, done: false },
         { id: 'meal2', name: 'Meal 2: 200g Beef Mince/Burgers + 250g Rice + Olive Oil', kcal: 820, p: 52, c: 70, f: 35, done: false },
         { id: 'meal3', name: 'Meal 3: Ufit Shake + Apple', kcal: 300, p: 31, c: 39, f: 3, done: false },
         { id: 'meal4', name: 'Meal 4: 200g Beef Mince + 300g Potatoes + Butter + Cheddar', kcal: 860, p: 56, c: 61, f: 42, done: false }
@@ -399,19 +399,66 @@
       jointFlag: false,
       bicarbFlag: false,
       morningChecklist: [
-        { id: 'mc1', label: 'Water + electrolytes before caffeine', done: false },
-        { id: 'mc2', label: 'Creatine + morning vitamins', done: false },
-        { id: 'mc3', label: '5:15 AM whey + milled oats shake', done: false }
+        { id: 'mc1', label: 'Pre-workout + water before lifting (fasted)', done: false },
+        { id: 'mc2', label: 'Creatine + morning vitamins', done: false }
       ],
       nightChecklist: [
         { id: 'nc1', label: 'Evening stack (magnesium / zinc)', done: false },
-        { id: 'nc2', label: 'Kitchen closed + next-day prep', done: false },
+        { id: 'nc2', label: 'Final meal / snack logged + next-day prep', done: false },
         { id: 'nc3', label: 'Screens down for 7.5+ hrs sleep', done: false }
       ],
       weighIns: [{ date: 'Start', weight: '100.1kg', waist: '', chest: '', arms: '' }]
     };
 
     function cloneDefault() { return JSON.parse(JSON.stringify(DEFAULT_STATE)); }
+
+    function normalizeState(parsed, base) {
+      const merged = {
+        ...base,
+        ...parsed,
+        activeTab: 'home',
+        checkinSub: parsed.checkinSub === 'weekly' ? 'weekly' : 'today',
+        targets: { ...base.targets, ...(parsed.targets || {}), waterMl: 3500 },
+        workouts: { ...base.workouts, ...(parsed.workouts || {}) },
+        meals: Array.isArray(parsed.meals) && parsed.meals.length ? parsed.meals : base.meals,
+        snacks: Array.isArray(parsed.snacks) ? parsed.snacks : [],
+        morningChecklist: Array.isArray(parsed.morningChecklist) && parsed.morningChecklist.length
+          ? parsed.morningChecklist.slice(0, 2)
+          : base.morningChecklist,
+        nightChecklist: Array.isArray(parsed.nightChecklist) && parsed.nightChecklist.length
+          ? parsed.nightChecklist
+          : base.nightChecklist,
+        weighIns: Array.isArray(parsed.weighIns) && parsed.weighIns.length ? parsed.weighIns : base.weighIns,
+        waterMl: typeof parsed.waterMl === 'number' ? parsed.waterMl : 0,
+        steps: typeof parsed.steps === 'number' ? parsed.steps : 0,
+        sleepHrs: typeof parsed.sleepHrs === 'number' ? parsed.sleepHrs : 0,
+        sleepQual: typeof parsed.sleepQual === 'number' ? parsed.sleepQual : 0,
+        jointFlag: Boolean(parsed.jointFlag),
+        bicarbFlag: Boolean(parsed.bicarbFlag)
+      };
+      if (merged.meals[0] && merged.meals[0].name.indexOf('5:15 AM Shake') === 0) {
+        merged.meals[0].name = base.meals[0].name;
+      }
+      if (merged.morningChecklist[0]) {
+        merged.morningChecklist[0].label = base.morningChecklist[0].label;
+      }
+      if (merged.nightChecklist[1]) {
+        merged.nightChecklist[1].label = base.nightChecklist[1].label;
+      }
+      if (parsed.dayKey && parsed.dayKey !== TODAY_DATE_KEY) {
+        merged.dayKey = TODAY_DATE_KEY;
+        merged.waterMl = 0;
+        merged.steps = 0;
+        merged.sleepHrs = 0;
+        merged.sleepQual = 0;
+        merged.bicarbFlag = false;
+        merged.meals = merged.meals.map(m => ({ ...m, done: false }));
+        merged.snacks = [];
+        merged.morningChecklist = merged.morningChecklist.map(c => ({ ...c, done: false }));
+        merged.nightChecklist = merged.nightChecklist.map(c => ({ ...c, done: false }));
+      }
+      return merged;
+    }
 
     function loadState() {
       try {
@@ -423,41 +470,7 @@
           }
         }
         if (!raw) return cloneDefault();
-        const parsed = JSON.parse(raw);
-        const base = cloneDefault();
-        const merged = {
-          ...base,
-          ...parsed,
-          activeTab: 'home',
-          checkinSub: parsed.checkinSub === 'weekly' ? 'weekly' : 'today',
-          targets: { ...base.targets, ...(parsed.targets || {}), waterMl: 3500 },
-          workouts: { ...base.workouts, ...(parsed.workouts || {}) },
-          morningChecklist: Array.isArray(parsed.morningChecklist) && parsed.morningChecklist.length
-            ? parsed.morningChecklist
-            : base.morningChecklist,
-          nightChecklist: Array.isArray(parsed.nightChecklist) && parsed.nightChecklist.length
-            ? parsed.nightChecklist
-            : base.nightChecklist,
-          waterMl: typeof parsed.waterMl === 'number' ? parsed.waterMl : 0,
-          steps: typeof parsed.steps === 'number' ? parsed.steps : 0,
-          sleepHrs: typeof parsed.sleepHrs === 'number' ? parsed.sleepHrs : 0,
-          sleepQual: typeof parsed.sleepQual === 'number' ? parsed.sleepQual : 0,
-          jointFlag: Boolean(parsed.jointFlag),
-          bicarbFlag: Boolean(parsed.bicarbFlag)
-        };
-        if (parsed.dayKey && parsed.dayKey !== TODAY_DATE_KEY) {
-          merged.dayKey = TODAY_DATE_KEY;
-          merged.waterMl = 0;
-          merged.steps = 0;
-          merged.sleepHrs = 0;
-          merged.sleepQual = 0;
-          merged.bicarbFlag = false;
-          merged.meals = merged.meals.map(m => ({ ...m, done: false }));
-          merged.snacks = [];
-          merged.morningChecklist = merged.morningChecklist.map(c => ({ ...c, done: false }));
-          merged.nightChecklist = merged.nightChecklist.map(c => ({ ...c, done: false }));
-        }
-        return merged;
+        return normalizeState(JSON.parse(raw), cloneDefault());
       } catch (e) {
         return cloneDefault();
       }
@@ -551,7 +564,7 @@
       return `
         <div class="banner">
           <div>
-            <span class="tag">${TODAY_NAME} • 5:15 AM Command</span>
+            <span class="tag">${TODAY_NAME} • Fasted 5:15 AM</span>
             <h2>${todayW.title}</h2>
             <p>${todayW.finished ? 'Session complete' : `${doneSets}/${totalSets} sets done`} • Baseline ${latest ? latest.weight : '100.1kg'}</p>
           </div>
@@ -591,7 +604,7 @@
 
         <div class="audit-box ${flags.length ? 'flag' : 'ok'}">
           <div class="macro-label" style="color:${flags.length ? '#fca5a5' : 'var(--accent)'};">
-            ${flags.length ? 'Coach Audit — Watchouts' : 'Coach Audit — On Standard'}
+            ${flags.length ? 'Coach Audit — Standards Missed' : 'Coach Audit — On Standard'}
           </div>
           ${flags.length
             ? `<ul>${flags.map(f => `<li>${f}</li>`).join('')}</ul>`
@@ -670,7 +683,7 @@
           <div>
             <span class="tag">${isRest ? 'Rest Day Protocol' : 'Training Day Protocol'}</span>
             <h2>${TODAY_NAME} Macros</h2>
-            <p>${isRest ? 'Keep protein at 210g; trim extra carbs/fats.' : 'Fuel for overload; log sauces and oils honestly.'}</p>
+            <p>${isRest ? 'Keep protein at 210g; trim extra carbs/fats.' : 'Red meat, cheese, potatoes/rice & post-gym shake.'}</p>
           </div>
         </div>
         <div class="macro-grid">
@@ -696,7 +709,7 @@
             </div>`).join('')}
           <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:12px;">
             <div class="macro-label" style="margin-bottom:6px;">Quick Add / Smart Estimator</div>
-            <input id="sn-name" class="text-input" placeholder="e.g. 4 large eggs, banana, 1 scoop whey" />
+            <input id="sn-name" class="text-input" placeholder="e.g. 200g beef mince, 80g cheddar, banana" />
             <div class="calc-hint" id="calc-hint">Type items separated by commas, then tap Calculate to auto-fill macros.</div>
             <div class="quick-grid">
               <input id="sn-kcal" class="text-input" inputmode="numeric" placeholder="Calories" />
@@ -772,6 +785,15 @@
                 <strong>${i.weight}</strong>
               </div>`;
             }).join('')}
+          </div>
+          <div class="card">
+            <h3 class="ex-title" style="margin-bottom:4px;">Data Backup</h3>
+            <p class="ex-sub" style="margin-bottom:10px;">Save a JSON snapshot to Files/Notes or restore after a Safari reset.</p>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-blue" style="flex:1;" onclick="exportBackup()">Export JSON</button>
+              <button class="btn" style="flex:1;" onclick="document.getElementById('backup-file').click()">Import JSON</button>
+              <input id="backup-file" type="file" accept="application/json,.json" style="display:none;" onchange="importBackup(event)" />
+            </div>
           </div>`;
       }
 
@@ -839,7 +861,7 @@
           <div class="card-head" style="margin-bottom:8px;">
             <div>
               <h3 class="ex-title">Night Wind-Down</h3>
-              <p class="ex-sub">Evening stack, kitchen cutoff & prep</p>
+              <p class="ex-sub">Evening stack, final fuel & prep</p>
             </div>
             <button class="btn btn-sm" onclick="resetNight()">Reset</button>
           </div>
@@ -883,7 +905,7 @@
     function calculateSnack() {
       const line = document.getElementById('sn-name').value.trim();
       const hint = document.getElementById('calc-hint');
-      if (!line) { hint.textContent = 'Type something first, e.g. 4 large eggs, banana, 1 scoop whey'; return; }
+      if (!line) { hint.textContent = 'Type something first, e.g. 200g beef mince, 80g cheddar, banana'; return; }
       const res = estimateFoodLine(line);
       document.getElementById('sn-kcal').value = res.kcal || '';
       document.getElementById('sn-p').value = res.p || '';
@@ -948,6 +970,38 @@
         arms: (document.getElementById('wi-arms')?.value || '').trim()
       });
       saveState(); showToast('Check-in saved!'); render();
+    }
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ppl-backup-${TODAY_DATE_KEY}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('Backup exported!');
+    }
+    function importBackup(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ''));
+          state = normalizeState(parsed, cloneDefault());
+          editingExId = null;
+          draftSets = null;
+          saveState();
+          showToast('Backup restored!');
+          render();
+        } catch (err) {
+          showToast('Invalid JSON file');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
     }
 
     document.querySelectorAll('nav button').forEach(btn => {
