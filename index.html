@@ -78,6 +78,12 @@
     }
     .ex-title { font-size: 15px; font-weight: 700; margin: 0; }
     .ex-sub { font-size: 12px; color: var(--muted); margin: 3px 0 0; }
+    .pr-pill {
+      display: inline-block; margin-top: 6px;
+      font-size: 11px; font-weight: 600; color: #93c5fd;
+      background: rgba(59,130,246,0.14); border: 1px solid rgba(59,130,246,0.3);
+      padding: 2px 8px; border-radius: 999px;
+    }
     .btn {
       border: 1px solid var(--border);
       background: var(--card-2); color: var(--text);
@@ -167,14 +173,13 @@
     .meal-item h4 { margin: 0; font-size: 14px; line-height: 1.3; }
     .meal-item p { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
     .quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .metrics-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
     .text-input {
       width: 100%; background: var(--bg); color: var(--text);
       border: 1px solid var(--border); border-radius: 10px;
       padding: 9px 10px; font-size: 14px; outline: none;
     }
-    .calc-hint {
-      font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.4;
-    }
+    .calc-hint { font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
     .water-row {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       margin-bottom: 12px;
@@ -253,7 +258,19 @@
       setTimeout(() => t.classList.remove('show'), 1600);
     }
 
-    // Built-in smart macro estimator (per unit or per 100g/ml)
+    function bestE1RM(sets) {
+      let best = 0;
+      (sets || []).forEach(s => {
+        const w = parseFloat(stripKg(s.w));
+        const r = parseInt(s.r, 10);
+        if (w > 0 && r > 0) {
+          const est = w * (1 + Math.min(r, 15) / 30);
+          if (est > best) best = est;
+        }
+      });
+      return best > 0 ? `${best.toFixed(1)}kg` : '';
+    }
+
     const FOOD_DB = [
       { keys: ['large egg', 'egg'], unit: { kcal: 78, p: 6.3, c: 0.6, f: 5.3 } },
       { keys: ['banana'], unit: { kcal: 105, p: 1.3, c: 27, f: 0.4 } },
@@ -323,7 +340,7 @@
 
     const DEFAULT_STATE = {
       activeTab: 'workout',
-      targets: { kcal: 2700, p: 210, c: 240, f: 95, waterMl: 3000 },
+      targets: { kcal: 2700, p: 210, c: 240, f: 95, waterMl: 3000, steps: 8000, sleepHrs: 7.5 },
       workouts: {
         0: {
           title: 'Push A',
@@ -368,12 +385,14 @@
         { id: 'sn2', name: 'Ufit 30g Chocolate Protein Shake', kcal: 205, p: 30, c: 14, f: 3 }
       ],
       waterMl: 0,
+      steps: 0,
+      sleepHrs: 0,
       habits: [
         { id: 'h1', label: 'Hit 210g protein target', done: false },
         { id: 'h2', label: 'Creatine + daily supplements', done: false },
-        { id: 'h3', label: 'Evening walk / 8k+ steps', done: false }
+        { id: 'h3', label: '7.5+ hrs sleep recovery', done: false }
       ],
-      weighIns: [{ date: 'Start', weight: '100.1kg' }]
+      weighIns: [{ date: 'Start', weight: '100.1kg', waist: '', chest: '', arms: '' }]
     };
 
     function cloneDefault() { return JSON.parse(JSON.stringify(DEFAULT_STATE)); }
@@ -390,7 +409,9 @@
           targets: { ...base.targets, ...(parsed.targets || {}) },
           workouts: { ...base.workouts, ...(parsed.workouts || {}) },
           habits: Array.isArray(parsed.habits) && parsed.habits.length ? parsed.habits : base.habits,
-          waterMl: typeof parsed.waterMl === 'number' ? parsed.waterMl : 0
+          waterMl: typeof parsed.waterMl === 'number' ? parsed.waterMl : 0,
+          steps: typeof parsed.steps === 'number' ? parsed.steps : 0,
+          sleepHrs: typeof parsed.sleepHrs === 'number' ? parsed.sleepHrs : 0
         };
       } catch (e) {
         return cloneDefault();
@@ -430,6 +451,7 @@
       const exHtml = w.exercises.map(ex => {
         const isEditing = editingExId === ex.id;
         const sets = isEditing ? draftSets : ex.sets;
+        const e1rm = bestE1RM(ex.sets);
         const rows = sets.map((s, idx) => {
           if (isEditing) {
             return `<div class="set-row ${s.d ? 'done' : ''}">
@@ -455,6 +477,7 @@
             <div>
               <h3 class="ex-title">${ex.name}</h3>
               <p class="ex-sub">${ex.note}</p>
+              ${e1rm ? `<span class="pr-pill">Est. 1RM: ${e1rm}</span>` : ''}
             </div>
             ${isEditing
               ? `<div class="edit-actions">
@@ -553,14 +576,25 @@
       const waterL = (state.waterMl / 1000).toFixed(2);
       const goalL = (state.targets.waterMl / 1000).toFixed(1);
       const waterPct = Math.min(100, Math.round((state.waterMl / state.targets.waterMl) * 100));
+      const latestExtras = [
+        latest && latest.waist ? `Waist ${latest.waist}cm` : null,
+        latest && latest.chest ? `Chest ${latest.chest}cm` : null,
+        latest && latest.arms ? `Arms ${latest.arms}cm` : null
+      ].filter(Boolean).join(' • ');
 
       return `
-        <div class="banner"><div><span class="tag">Current Weight</span><h2>${latest ? latest.weight : '—'}</h2><p>Weigh in at the same time each morning.</p></div></div>
+        <div class="banner">
+          <div>
+            <span class="tag">6ft • 36yo • Summer Recomp</span>
+            <h2>${latest ? latest.weight : '—'}</h2>
+            <p>${latestExtras || 'Log morning weight + waist/chest/arms weekly.'}</p>
+          </div>
+        </div>
         <div class="card">
           <div class="card-head" style="margin-bottom:8px;">
             <div>
               <h3 class="ex-title">Daily Accountability</h3>
-              <p class="ex-sub">Water, protein, supplements & movement</p>
+              <p class="ex-sub">Water, steps, sleep & recovery habits</p>
             </div>
             <button class="btn btn-sm" onclick="resetHabits()">Reset Day</button>
           </div>
@@ -576,6 +610,10 @@
             </div>
           </div>
           <div class="bar" style="margin-bottom:12px;"><div style="width:${waterPct}%;background:var(--blue)"></div></div>
+          <div class="quick-grid" style="margin-bottom:10px;">
+            <input id="steps-input" class="text-input" inputmode="numeric" value="${state.steps || ''}" placeholder="Steps today (goal 8000)" onchange="saveRecovery()" />
+            <input id="sleep-input" class="text-input" inputmode="decimal" value="${state.sleepHrs || ''}" placeholder="Sleep hrs (goal 7.5)" onchange="saveRecovery()" />
+          </div>
           ${state.habits.map(h => `
             <div class="meal-item">
               <button class="check-btn ${h.done ? 'active' : ''}" onclick="toggleHabit('${h.id}')">✓</button>
@@ -583,15 +621,26 @@
             </div>`).join('')}
         </div>
         <div class="card">
-          <h3 class="ex-title" style="margin-bottom:8px;">Log Weigh-In</h3>
-          <div style="display:flex;gap:8px;">
-            <input id="wi-input" class="text-input" inputmode="decimal" placeholder="e.g. 99.6" />
+          <h3 class="ex-title" style="margin-bottom:8px;">Log Weigh-In & Measurements</h3>
+          <div style="display:flex;gap:8px;margin-bottom:8px;">
+            <input id="wi-input" class="text-input" inputmode="decimal" placeholder="Weight e.g. 99.6" />
             <button class="btn btn-primary" onclick="addWeighIn()">Save</button>
+          </div>
+          <div class="metrics-3">
+            <input id="wi-waist" class="text-input" inputmode="decimal" placeholder="Waist cm" />
+            <input id="wi-chest" class="text-input" inputmode="decimal" placeholder="Chest cm" />
+            <input id="wi-arms" class="text-input" inputmode="decimal" placeholder="Arms cm" />
           </div>
         </div>
         <div class="card">
           <h3 class="ex-title" style="margin-bottom:8px;">History</h3>
-          ${[...state.weighIns].reverse().map(i => `<div class="meal-item" style="justify-content:space-between;"><span>${i.date}</span><strong>${i.weight}</strong></div>`).join('')}
+          ${[...state.weighIns].reverse().map(i => {
+            const detail = [i.waist && `W:${i.waist}cm`, i.chest && `C:${i.chest}cm`, i.arms && `A:${i.arms}cm`].filter(Boolean).join(' ');
+            return `<div class="meal-item" style="justify-content:space-between;">
+              <div><strong>${i.date}</strong>${detail ? `<p style="margin:2px 0 0;font-size:11px;color:var(--muted);">${detail}</p>` : ''}</div>
+              <strong>${i.weight}</strong>
+            </div>`;
+          }).join('')}
         </div>`;
     }
 
@@ -653,6 +702,14 @@
       state.waterMl = Math.max(0, (state.waterMl || 0) + delta);
       saveState(); render();
     }
+    function saveRecovery() {
+      const sEl = document.getElementById('steps-input');
+      const slEl = document.getElementById('sleep-input');
+      state.steps = sEl ? (parseInt(sEl.value, 10) || 0) : state.steps;
+      state.sleepHrs = slEl ? (parseFloat(slEl.value) || 0) : state.sleepHrs;
+      saveState();
+      showToast('Recovery saved!');
+    }
     function toggleHabit(id) {
       const h = state.habits.find(x => x.id === id);
       if (h) h.done = !h.done;
@@ -660,6 +717,8 @@
     }
     function resetHabits() {
       state.waterMl = 0;
+      state.steps = 0;
+      state.sleepHrs = 0;
       state.habits.forEach(h => { h.done = false; });
       saveState(); showToast('Daily accountability reset'); render();
     }
@@ -667,8 +726,14 @@
       const val = formatKg(document.getElementById('wi-input').value);
       if (!val) return;
       const d = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-      state.weighIns.push({ date: d, weight: val });
-      saveState(); showToast('Weigh-in saved!'); render();
+      state.weighIns.push({
+        date: d,
+        weight: val,
+        waist: (document.getElementById('wi-waist')?.value || '').trim(),
+        chest: (document.getElementById('wi-chest')?.value || '').trim(),
+        arms: (document.getElementById('wi-arms')?.value || '').trim()
+      });
+      saveState(); showToast('Check-in saved!'); render();
     }
 
     document.querySelectorAll('nav button').forEach(btn => {
