@@ -309,23 +309,17 @@
     const FOOD_DB = [
       { keys: ['large egg', 'egg'], unit: { kcal: 78, p: 6.3, c: 0.6, f: 5.3 } },
       { keys: ['banana'], unit: { kcal: 105, p: 1.3, c: 27, f: 0.4 } },
-      { keys: ['optimum nutrition', 'whey protein', 'whey', 'protein scoop', 'protein powder'], unit: { kcal: 120, p: 24, c: 3, f: 1.5 } },
+      { keys: ['whey protein', 'whey', 'protein scoop', 'protein powder'], unit: { kcal: 120, p: 24, c: 3, f: 1.5 } },
       { keys: ['ufit'], unit: { kcal: 205, p: 30, c: 14, f: 3 } },
-      { keys: ['beef mince', 'mince beef', 'mince', 'steak'], per100: { kcal: 176, p: 26, c: 0, f: 8 }, unit: { kcal: 176, p: 26, c: 0, f: 8 } },
-      { keys: ['chicken breast', 'chicken'], per100: { kcal: 165, p: 31, c: 0, f: 3.6 }, unit: { kcal: 220, p: 40, c: 0, f: 5 } },
+      { keys: ['beef mince', 'mince beef', 'mince', 'steak', 'burger'], per100: { kcal: 195, p: 25, c: 0, f: 11 }, unit: { kcal: 195, p: 25, c: 0, f: 11 } },
       { keys: ['sharp cheddar', 'cheddar', 'cheese'], per100: { kcal: 416, p: 25, c: 1.3, f: 34 }, unit: { kcal: 125, p: 7.5, c: 0.4, f: 10 } },
       { keys: ['butter'], per100: { kcal: 717, p: 0.9, c: 0.1, f: 81 }, tbsp: { kcal: 100, p: 0.1, c: 0, f: 11.5 }, unit: { kcal: 72, p: 0.1, c: 0, f: 8.1 } },
       { keys: ['olive oil', 'oil'], per100: { kcal: 884, p: 0, c: 0, f: 100 }, tbsp: { kcal: 120, p: 0, c: 0, f: 14 }, unit: { kcal: 120, p: 0, c: 0, f: 14 } },
       { keys: ['white rice', 'rice'], per100: { kcal: 130, p: 2.7, c: 28, f: 0.3 }, unit: { kcal: 260, p: 5.4, c: 56, f: 0.6 } },
-      { keys: ['pasta'], per100: { kcal: 158, p: 5.8, c: 31, f: 0.9 }, unit: { kcal: 316, p: 11.6, c: 62, f: 1.8 } },
       { keys: ['potatoes', 'potato'], per100: { kcal: 87, p: 1.9, c: 20, f: 0.1 }, unit: { kcal: 150, p: 3.3, c: 34, f: 0.2 } },
-      { keys: ['sourdough', 'toast', 'bread'], unit: { kcal: 95, p: 3.5, c: 18, f: 1 } },
-      { keys: ['oats', 'oat'], per100: { kcal: 389, p: 17, c: 66, f: 7 }, unit: { kcal: 311, p: 13.6, c: 53, f: 5.6 } },
-      { keys: ['milk'], per100: { kcal: 49, p: 3.5, c: 4.8, f: 1.8 }, unit: { kcal: 122, p: 8.7, c: 12, f: 4.5 } },
-      { keys: ['apple'], unit: { kcal: 95, p: 0.5, c: 25, f: 0.3 } },
-      { keys: ['peanut butter'], per100: { kcal: 588, p: 25, c: 20, f: 50 }, tbsp: { kcal: 94, p: 4, c: 3, f: 8 }, unit: { kcal: 94, p: 4, c: 3, f: 8 } },
-      { keys: ['rice cake'], unit: { kcal: 35, p: 0.7, c: 7.3, f: 0.3 } },
-      { keys: ['honey', 'jam'], tbsp: { kcal: 64, p: 0, c: 17, f: 0 }, unit: { kcal: 64, p: 0, c: 17, f: 0 } }
+      { keys: ['oats', 'oat', 'milled oats'], per100: { kcal: 389, p: 17, c: 66, f: 7 }, unit: { kcal: 233, p: 10.2, c: 40, f: 4.2 } },
+      { keys: ['milk'], per100: { kcal: 49, p: 3.5, c: 4.8, f: 1.8 }, unit: { kcal: 150, p: 10.5, c: 14, f: 5.4 } },
+      { keys: ['apple'], unit: { kcal: 95, p: 0.5, c: 25, f: 0.3 } }
     ];
 
     function estimateFoodLine(line) {
@@ -392,15 +386,12 @@
         6: { title: 'Rest / Active Recovery', sub: '30–40 min incline walk optional', finished: false, exercises: [] }
       },
       meals: [
-        { id: 'meal1', name: 'Meal 1: 4 Eggs in 10g Butter + 2 Toast', kcal: 650, p: 35, c: 50, f: 34, done: false },
-        { id: 'meal2', name: 'Meal 2: 200g Beef Mince + 250g Rice + Olive Oil', kcal: 820, p: 52, c: 70, f: 35, done: false },
-        { id: 'meal3', name: 'Meal 3: Whey Shake + Milk + Banana', kcal: 450, p: 42, c: 50, f: 8, done: false },
-        { id: 'meal4', name: 'Meal 4: 200g Beef Mince + 300g Potatoes + Butter', kcal: 780, p: 50, c: 60, f: 36, done: false }
+        { id: 'meal1', name: '5:15 AM Shake: 1.5–2 Whey + 55g Milled Oats + Banana + Milk', kcal: 680, p: 54, c: 78, f: 12, done: false },
+        { id: 'meal2', name: 'Meal 2: 200g Beef Mince/Burgers + 250g Rice + Olive Oil', kcal: 820, p: 52, c: 70, f: 35, done: false },
+        { id: 'meal3', name: 'Meal 3: Ufit Shake + Apple', kcal: 300, p: 31, c: 39, f: 3, done: false },
+        { id: 'meal4', name: 'Meal 4: 200g Beef Mince + 300g Potatoes + Butter + Cheddar', kcal: 860, p: 56, c: 61, f: 42, done: false }
       ],
-      snacks: [
-        { id: 'sn1', name: '80g Sharp Cheddar', kcal: 333, p: 20, c: 1, f: 27 },
-        { id: 'sn2', name: 'Ufit 30g Chocolate Protein Shake', kcal: 205, p: 30, c: 14, f: 3 }
-      ],
+      snacks: [],
       waterMl: 0,
       steps: 0,
       sleepHrs: 0,
@@ -410,7 +401,7 @@
       morningChecklist: [
         { id: 'mc1', label: 'Water + electrolytes before caffeine', done: false },
         { id: 'mc2', label: 'Creatine + morning vitamins', done: false },
-        { id: 'mc3', label: 'Protein-first breakfast anchor', done: false }
+        { id: 'mc3', label: '5:15 AM whey + milled oats shake', done: false }
       ],
       nightChecklist: [
         { id: 'nc1', label: 'Evening stack (magnesium / zinc)', done: false },
@@ -522,6 +513,17 @@
       return flags;
     }
 
+    function syncDraftFromDom() {
+      if (!draftSets) return;
+      document.querySelectorAll('.set-row[data-set-idx]').forEach(row => {
+        const idx = parseInt(row.dataset.setIdx, 10);
+        const wInput = row.querySelector('.w-input');
+        const rInput = row.querySelector('.rep-input');
+        if (wInput && draftSets[idx]) draftSets[idx].w = wInput.value;
+        if (rInput && draftSets[idx]) draftSets[idx].r = rInput.value;
+      });
+    }
+
     function render() {
       const todayW = state.workouts[TODAY_IDX];
       document.getElementById('header-sub').textContent = `${TODAY_NAME} • ${todayW.title}`;
@@ -607,13 +609,13 @@
             const e1rm = bestE1RM(ex.sets);
             const rows = sets.map((s, idx) => {
               if (isEditing) {
-                return `<div class="set-row ${s.d ? 'done' : ''}">
+                return `<div class="set-row ${s.d ? 'done' : ''}" data-set-idx="${idx}">
                   <div class="set-num">${idx + 1}</div>
                   <div class="input-wrap">
-                    <input type="text" inputmode="decimal" value="${stripKg(s.w)}" placeholder="0" onchange="updateDraft(${idx},'w',this.value)" />
+                    <input class="w-input" type="text" inputmode="decimal" value="${stripKg(s.w)}" placeholder="0" oninput="updateDraft(${idx},'w',this.value)" />
                     <span class="unit">kg</span>
                   </div>
-                  <input class="rep-input" type="text" inputmode="numeric" value="${s.r}" placeholder="Reps" onchange="updateDraft(${idx},'r',this.value)" />
+                  <input class="rep-input" type="text" inputmode="numeric" value="${s.r}" placeholder="Reps" oninput="updateDraft(${idx},'r',this.value)" />
                   <button class="check-btn ${s.d ? 'active' : ''}" onclick="toggleDraftDone(${idx})">✓</button>
                 </div>`;
               }
@@ -799,12 +801,12 @@
           <div class="card-head" style="margin-bottom:8px;">
             <div>
               <h3 class="ex-title">Morning Sleep & Habits</h3>
-              <p class="ex-sub">Log last night's sleep + wake-up anchors</p>
+              <p class="ex-sub">Auto-saves as you type</p>
             </div>
             <button class="btn btn-sm" onclick="resetMorning()">Reset</button>
           </div>
           <div style="margin-bottom:10px;">
-            <input id="sleep-input" class="text-input" inputmode="decimal" value="${state.sleepHrs || ''}" placeholder="Sleep hours last night (goal 7.5+)" onchange="saveRecovery()" />
+            <input id="sleep-input" class="text-input" inputmode="decimal" value="${state.sleepHrs || ''}" placeholder="Sleep hours last night (goal 7.5+)" oninput="saveRecoverySilent()" onchange="saveRecovery()" />
             <div class="macro-label" style="margin-top:10px;">Sleep Quality (1–5)</div>
             <div class="qual-row">
               ${[1,2,3,4,5].map(n => `<button class="qual-btn ${state.sleepQual === n ? 'active' : ''}" onclick="setSleepQual(${n})">${n}</button>`).join('')}
@@ -830,7 +832,7 @@
             </div>
           </div>
           <div class="bar" style="margin-bottom:12px;"><div style="width:${waterPct}%;background:var(--blue)"></div></div>
-          <input id="steps-input" class="text-input" inputmode="numeric" value="${state.steps || ''}" placeholder="Steps today (goal 8000)" onchange="saveRecovery()" />
+          <input id="steps-input" class="text-input" inputmode="numeric" value="${state.steps || ''}" placeholder="Steps today (goal 8000)" oninput="saveRecoverySilent()" onchange="saveRecovery()" />
         </div>
 
         <div class="card">
@@ -856,9 +858,17 @@
       editingExId = exId; draftSets = JSON.parse(JSON.stringify(ex.sets)); render();
     }
     function cancelEdit() { editingExId = null; draftSets = null; render(); }
-    function updateDraft(idx, field, val) { if (draftSets) draftSets[idx][field] = val; }
-    function toggleDraftDone(idx) { if (draftSets) { draftSets[idx].d = !draftSets[idx].d; render(); } }
+    function updateDraft(idx, field, val) {
+      if (!draftSets || !draftSets[idx]) return;
+      draftSets[idx][field] = val;
+      saveState();
+    }
+    function toggleDraftDone(idx) {
+      syncDraftFromDom();
+      if (draftSets && draftSets[idx]) { draftSets[idx].d = !draftSets[idx].d; saveState(); render(); }
+    }
     function saveEdit(exId) {
+      syncDraftFromDom();
       const ex = state.workouts[TODAY_IDX].exercises.find(e => e.id === exId);
       ex.sets = draftSets.map(s => ({ w: formatKg(s.w), r: String(s.r || '').replace(/[^\d]/g, ''), d: Boolean(s.d) }));
       editingExId = null; draftSets = null; saveState(); showToast('Exercise saved!'); render();
@@ -897,12 +907,17 @@
     }
     function removeSnack(id) { state.snacks = state.snacks.filter(s => s.id !== id); saveState(); render(); }
     function addWater(delta) { state.waterMl = Math.max(0, (state.waterMl || 0) + delta); saveState(); render(); }
-    function saveRecovery() {
+    function saveRecoverySilent() {
       const sEl = document.getElementById('steps-input');
       const slEl = document.getElementById('sleep-input');
-      state.steps = sEl ? (parseInt(sEl.value, 10) || 0) : state.steps;
-      state.sleepHrs = slEl ? (parseFloat(slEl.value) || 0) : state.sleepHrs;
-      saveState(); showToast('Logged!'); render();
+      if (sEl) state.steps = parseInt(sEl.value, 10) || 0;
+      if (slEl) state.sleepHrs = parseFloat(slEl.value) || 0;
+      saveState();
+    }
+    function saveRecovery() {
+      saveRecoverySilent();
+      showToast('Logged!');
+      render();
     }
     function setSleepQual(n) { state.sleepQual = n; saveState(); render(); }
     function toggleJoint() { state.jointFlag = !state.jointFlag; saveState(); render(); }
