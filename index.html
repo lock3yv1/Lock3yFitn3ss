@@ -273,7 +273,7 @@
             { id: 'm3', name: 'Single-Arm Dumbbell Row', note: '3 × 10–12 each side', sets: [{ w: '', r: '', d: false }, { w: '', r: '', d: false }, { w: '', r: '', d: false }] },
             { id: 'm4', name: 'Face Pulls / Reverse Pec Deck', note: '4 × 12–15', sets: [{ w: '', r: '', d: false }, { w: '', r: '', d: false }, { w: '', r: '', d: false }, { w: '', r: '', d: false }] },
             { id: 'm5', name: 'Incline Dumbbell / Barbell Curls', note: '3 × 8–12', sets: [{ w: '', r: '', d: false }, { w: '', r: '', d: false }, { w: '', r: '', d: false }] },
-            { id: 'm6', name: 'Hammer Curls', note: '3 × 10–12', sets: [{ w: '', r: '', d: false }, { w: '', r: '', d: false }, { w: '', r: '', d: false }] }]
+            { id: 'm6', name: 'Hammer Curls', note: '3 × 10–12', sets: [{ w: '', r: '', d: false }, { w: '', r: '', d: false }, { w: '', r: '', d: false }] }
           ]
         },
         2: { title: 'Legs A', sub: 'Quad focus, heavy compounds', finished: false, exercises: [] },
@@ -301,21 +301,26 @@
       weighIns: [{ date: 'Start', weight: '100.1kg' }]
     };
 
+    function cloneDefault() {
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return structuredClone(DEFAULT_STATE);
+        if (!raw) return cloneDefault();
         const parsed = JSON.parse(raw);
+        const base = cloneDefault();
         return {
-          ...structuredClone(DEFAULT_STATE),
+          ...base,
           ...parsed,
-          targets: { ...DEFAULT_STATE.targets, ...(parsed.targets || {}) },
-          workouts: { ...DEFAULT_STATE.workouts, ...(parsed.workouts || {}) },
-          habits: Array.isArray(parsed.habits) && parsed.habits.length ? parsed.habits : structuredClone(DEFAULT_STATE.habits),
+          targets: { ...base.targets, ...(parsed.targets || {}) },
+          workouts: { ...base.workouts, ...(parsed.workouts || {}) },
+          habits: Array.isArray(parsed.habits) && parsed.habits.length ? parsed.habits : base.habits,
           waterMl: typeof parsed.waterMl === 'number' ? parsed.waterMl : 0
         };
       } catch (e) {
-        return structuredClone(DEFAULT_STATE);
+        return cloneDefault();
       }
     }
 
@@ -516,7 +521,7 @@
     function startEdit(exId) {
       const ex = state.workouts[TODAY_IDX].exercises.find(e => e.id === exId);
       editingExId = exId;
-      draftSets = structuredClone(ex.sets);
+      draftSets = JSON.parse(JSON.stringify(ex.sets));
       render();
     }
     function cancelEdit() { editingExId = null; draftSets = null; render(); }
