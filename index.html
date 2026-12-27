@@ -89,6 +89,10 @@
       background: var(--accent); color: #052e16;
       border-color: var(--accent); font-weight: 700;
     }
+    .btn-blue {
+      background: rgba(59,130,246,0.18); color: #93c5fd;
+      border-color: rgba(59,130,246,0.4); font-weight: 600;
+    }
     .btn-danger {
       background: rgba(239,68,68,0.12); color: var(--danger);
       border-color: rgba(239,68,68,0.3);
@@ -168,6 +172,9 @@
       border: 1px solid var(--border); border-radius: 10px;
       padding: 9px 10px; font-size: 14px; outline: none;
     }
+    .calc-hint {
+      font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.4;
+    }
     .water-row {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       margin-bottom: 12px;
@@ -243,7 +250,75 @@
       const t = document.getElementById('toast');
       t.textContent = msg;
       t.classList.add('show');
-      setTimeout(() => t.classList.remove('show'), 1400);
+      setTimeout(() => t.classList.remove('show'), 1600);
+    }
+
+    // Built-in smart macro estimator (per unit or per 100g/ml)
+    const FOOD_DB = [
+      { keys: ['large egg', 'egg'], unit: { kcal: 78, p: 6.3, c: 0.6, f: 5.3 } },
+      { keys: ['banana'], unit: { kcal: 105, p: 1.3, c: 27, f: 0.4 } },
+      { keys: ['optimum nutrition', 'whey protein', 'whey', 'protein scoop', 'protein powder'], unit: { kcal: 120, p: 24, c: 3, f: 1.5 } },
+      { keys: ['ufit'], unit: { kcal: 205, p: 30, c: 14, f: 3 } },
+      { keys: ['beef mince', 'mince beef', 'mince', 'steak'], per100: { kcal: 176, p: 26, c: 0, f: 8 }, unit: { kcal: 176, p: 26, c: 0, f: 8 } },
+      { keys: ['chicken breast', 'chicken'], per100: { kcal: 165, p: 31, c: 0, f: 3.6 }, unit: { kcal: 220, p: 40, c: 0, f: 5 } },
+      { keys: ['sharp cheddar', 'cheddar', 'cheese'], per100: { kcal: 416, p: 25, c: 1.3, f: 34 }, unit: { kcal: 125, p: 7.5, c: 0.4, f: 10 } },
+      { keys: ['butter'], per100: { kcal: 717, p: 0.9, c: 0.1, f: 81 }, tbsp: { kcal: 100, p: 0.1, c: 0, f: 11.5 }, unit: { kcal: 72, p: 0.1, c: 0, f: 8.1 } },
+      { keys: ['olive oil', 'oil'], per100: { kcal: 884, p: 0, c: 0, f: 100 }, tbsp: { kcal: 120, p: 0, c: 0, f: 14 }, unit: { kcal: 120, p: 0, c: 0, f: 14 } },
+      { keys: ['white rice', 'rice'], per100: { kcal: 130, p: 2.7, c: 28, f: 0.3 }, unit: { kcal: 260, p: 5.4, c: 56, f: 0.6 } },
+      { keys: ['pasta'], per100: { kcal: 158, p: 5.8, c: 31, f: 0.9 }, unit: { kcal: 316, p: 11.6, c: 62, f: 1.8 } },
+      { keys: ['potatoes', 'potato'], per100: { kcal: 87, p: 1.9, c: 20, f: 0.1 }, unit: { kcal: 150, p: 3.3, c: 34, f: 0.2 } },
+      { keys: ['sourdough', 'toast', 'bread'], unit: { kcal: 95, p: 3.5, c: 18, f: 1 } },
+      { keys: ['oats', 'oat'], per100: { kcal: 389, p: 17, c: 66, f: 7 }, unit: { kcal: 311, p: 13.6, c: 53, f: 5.6 } },
+      { keys: ['milk'], per100: { kcal: 49, p: 3.5, c: 4.8, f: 1.8 }, unit: { kcal: 122, p: 8.7, c: 12, f: 4.5 } },
+      { keys: ['apple'], unit: { kcal: 95, p: 0.5, c: 25, f: 0.3 } },
+      { keys: ['peanut butter'], per100: { kcal: 588, p: 25, c: 20, f: 50 }, tbsp: { kcal: 94, p: 4, c: 3, f: 8 }, unit: { kcal: 94, p: 4, c: 3, f: 8 } },
+      { keys: ['rice cake'], unit: { kcal: 35, p: 0.7, c: 7.3, f: 0.3 } },
+      { keys: ['honey', 'jam'], tbsp: { kcal: 64, p: 0, c: 17, f: 0 }, unit: { kcal: 64, p: 0, c: 17, f: 0 } }
+    ];
+
+    function estimateFoodLine(line) {
+      const parts = line.split(/,|\+|\band\b/gi).map(p => p.trim()).filter(Boolean);
+      const totals = { kcal: 0, p: 0, c: 0, f: 0 };
+      const matched = [];
+      const missed = [];
+
+      parts.forEach(rawPart => {
+        const lower = rawPart.toLowerCase();
+        const entry = FOOD_DB.find(item => item.keys.some(k => lower.includes(k)));
+        if (!entry) { missed.push(rawPart); return; }
+
+        const gMatch = lower.match(/(\d+(?:\.\d+)?)\s*(g|ml)\b/);
+        const tbspMatch = lower.match(/(\d+(?:\.\d+)?)\s*(tbsp|tablespoon|tbs)/);
+        const qtyMatch = lower.match(/(\d+(?:\.\d+)?)/);
+
+        let mult = 1;
+        let base = entry.unit;
+
+        if (gMatch && entry.per100) {
+          base = entry.per100;
+          mult = parseFloat(gMatch[1]) / 100;
+        } else if (tbspMatch && entry.tbsp) {
+          base = entry.tbsp;
+          mult = parseFloat(tbspMatch[1]);
+        } else if (qtyMatch) {
+          mult = parseFloat(qtyMatch[1]);
+        }
+
+        totals.kcal += base.kcal * mult;
+        totals.p += base.p * mult;
+        totals.c += base.c * mult;
+        totals.f += base.f * mult;
+        matched.push(rawPart);
+      });
+
+      return {
+        kcal: Math.round(totals.kcal),
+        p: Math.round(totals.p),
+        c: Math.round(totals.c),
+        f: Math.round(totals.f),
+        matched,
+        missed
+      };
     }
 
     const DEFAULT_STATE = {
@@ -301,9 +376,7 @@
       weighIns: [{ date: 'Start', weight: '100.1kg' }]
     };
 
-    function cloneDefault() {
-      return JSON.parse(JSON.stringify(DEFAULT_STATE));
-    }
+    function cloneDefault() { return JSON.parse(JSON.stringify(DEFAULT_STATE)); }
 
     function loadState() {
       try {
@@ -441,15 +514,19 @@
               <button class="btn btn-danger btn-sm" onclick="removeSnack('${s.id}')">✕</button>
             </div>`).join('')}
           <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:12px;">
-            <div class="macro-label" style="margin-bottom:6px;">Quick Add Food</div>
-            <input id="sn-name" class="text-input" placeholder="Food name (e.g. 2 Eggs)" style="margin-bottom:8px;" />
+            <div class="macro-label" style="margin-bottom:6px;">Quick Add / Smart Estimator</div>
+            <input id="sn-name" class="text-input" placeholder="e.g. 4 large eggs, banana, 1 scoop whey" />
+            <div class="calc-hint" id="calc-hint">Type items separated by commas, then tap Calculate to auto-fill macros.</div>
             <div class="quick-grid">
               <input id="sn-kcal" class="text-input" inputmode="numeric" placeholder="Calories" />
               <input id="sn-p" class="text-input" inputmode="numeric" placeholder="Protein (g)" />
               <input id="sn-c" class="text-input" inputmode="numeric" placeholder="Carbs (g)" />
               <input id="sn-f" class="text-input" inputmode="numeric" placeholder="Fat (g)" />
             </div>
-            <button class="btn btn-primary" style="width:100%;margin-top:8px;" onclick="addSnack()">Add Food</button>
+            <div style="display:flex;gap:8px;margin-top:8px;">
+              <button class="btn btn-blue" style="flex:1;" onclick="calculateSnack()">⚡ Calculate</button>
+              <button class="btn btn-primary" style="flex:1;" onclick="addSnack()">Add Food</button>
+            </div>
           </div>
         </div>`;
     }
@@ -542,6 +619,22 @@
       const m = state.meals.find(x => x.id === id);
       if (m) m.done = !m.done;
       saveState(); render();
+    }
+    function calculateSnack() {
+      const line = document.getElementById('sn-name').value.trim();
+      const hint = document.getElementById('calc-hint');
+      if (!line) { hint.textContent = 'Type something first, e.g. 4 large eggs, banana, 1 scoop whey'; return; }
+      const res = estimateFoodLine(line);
+      document.getElementById('sn-kcal').value = res.kcal || '';
+      document.getElementById('sn-p').value = res.p || '';
+      document.getElementById('sn-c').value = res.c || '';
+      document.getElementById('sn-f').value = res.f || '';
+      if (res.missed.length) {
+        hint.textContent = `Estimated ${res.matched.length} item(s). Couldn't recognise: ${res.missed.join(', ')} — tweak totals if needed.`;
+      } else {
+        hint.textContent = `Estimated: ${res.kcal} kcal • ${res.p}g P • ${res.c}g C • ${res.f}g F. Tap Add Food to log.`;
+      }
+      showToast('Macros calculated!');
     }
     function addSnack() {
       const name = document.getElementById('sn-name').value.trim();
