@@ -99,6 +99,10 @@
       background: rgba(59,130,246,0.18); color: #93c5fd;
       border-color: rgba(59,130,246,0.4); font-weight: 600;
     }
+    .btn-warn {
+      background: rgba(245,158,11,0.16); color: #fcd34d;
+      border-color: rgba(245,158,11,0.4); font-weight: 600;
+    }
     .btn-danger {
       background: rgba(239,68,68,0.12); color: var(--danger);
       border-color: rgba(239,68,68,0.3);
@@ -185,6 +189,20 @@
       margin-bottom: 12px;
     }
     .water-btns { display: flex; gap: 6px; }
+    .qual-row { display: flex; gap: 6px; margin-top: 6px; }
+    .qual-btn {
+      flex: 1; padding: 8px 0; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg);
+      color: var(--muted); font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .qual-btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .audit-box {
+      border-radius: 12px; padding: 12px; margin-bottom: 12px;
+      border: 1px solid var(--border); background: var(--card);
+    }
+    .audit-box.flag { border-color: rgba(239,68,68,0.45); background: rgba(239,68,68,0.08); }
+    .audit-box.ok { border-color: rgba(16,185,129,0.45); background: rgba(16,185,129,0.08); }
+    .audit-box ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
     .day-row {
       display: flex; justify-content: space-between; align-items: center;
       padding: 12px; border-radius: 12px; margin-bottom: 8px;
@@ -296,45 +314,25 @@
     function estimateFoodLine(line) {
       const parts = line.split(/,|\+|\band\b/gi).map(p => p.trim()).filter(Boolean);
       const totals = { kcal: 0, p: 0, c: 0, f: 0 };
-      const matched = [];
-      const missed = [];
-
+      const matched = [], missed = [];
       parts.forEach(rawPart => {
         const lower = rawPart.toLowerCase();
         const entry = FOOD_DB.find(item => item.keys.some(k => lower.includes(k)));
         if (!entry) { missed.push(rawPart); return; }
-
         const gMatch = lower.match(/(\d+(?:\.\d+)?)\s*(g|ml)\b/);
         const tbspMatch = lower.match(/(\d+(?:\.\d+)?)\s*(tbsp|tablespoon|tbs)/);
         const qtyMatch = lower.match(/(\d+(?:\.\d+)?)/);
-
-        let mult = 1;
-        let base = entry.unit;
-
-        if (gMatch && entry.per100) {
-          base = entry.per100;
-          mult = parseFloat(gMatch[1]) / 100;
-        } else if (tbspMatch && entry.tbsp) {
-          base = entry.tbsp;
-          mult = parseFloat(tbspMatch[1]);
-        } else if (qtyMatch) {
-          mult = parseFloat(qtyMatch[1]);
-        }
-
-        totals.kcal += base.kcal * mult;
-        totals.p += base.p * mult;
-        totals.c += base.c * mult;
-        totals.f += base.f * mult;
+        let mult = 1, base = entry.unit;
+        if (gMatch && entry.per100) { base = entry.per100; mult = parseFloat(gMatch[1]) / 100; }
+        else if (tbspMatch && entry.tbsp) { base = entry.tbsp; mult = parseFloat(tbspMatch[1]); }
+        else if (qtyMatch) { mult = parseFloat(qtyMatch[1]); }
+        totals.kcal += base.kcal * mult; totals.p += base.p * mult;
+        totals.c += base.c * mult; totals.f += base.f * mult;
         matched.push(rawPart);
       });
-
       return {
-        kcal: Math.round(totals.kcal),
-        p: Math.round(totals.p),
-        c: Math.round(totals.c),
-        f: Math.round(totals.f),
-        matched,
-        missed
+        kcal: Math.round(totals.kcal), p: Math.round(totals.p),
+        c: Math.round(totals.c), f: Math.round(totals.f), matched, missed
       };
     }
 
@@ -387,10 +385,19 @@
       waterMl: 0,
       steps: 0,
       sleepHrs: 0,
-      habits: [
-        { id: 'h1', label: 'Hit 210g protein target', done: false },
-        { id: 'h2', label: 'Creatine + daily supplements', done: false },
-        { id: 'h3', label: '7.5+ hrs sleep recovery', done: false }
+      sleepQual: 0,
+      jointFlag: false,
+      morningRitual: [
+        { id: 'mr1', label: 'Fasted weigh-in (kg) + waist check', done: false },
+        { id: 'mr2', label: 'Water + electrolytes before caffeine', done: false },
+        { id: 'mr3', label: 'Creatine + morning vitamins', done: false },
+        { id: 'mr4', label: 'Protein-first breakfast anchor', done: false }
+      ],
+      nightRitual: [
+        { id: 'nr1', label: 'Evening stack (magnesium / zinc)', done: false },
+        { id: 'nr2', label: 'Protein check (aiming for 210g)', done: false },
+        { id: 'nr3', label: 'Kitchen closed + next-day food/water staged', done: false },
+        { id: 'nr4', label: 'Screens down for 7.5+ hrs sleep', done: false }
       ],
       weighIns: [{ date: 'Start', weight: '100.1kg', waist: '', chest: '', arms: '' }]
     };
@@ -408,10 +415,13 @@
           ...parsed,
           targets: { ...base.targets, ...(parsed.targets || {}) },
           workouts: { ...base.workouts, ...(parsed.workouts || {}) },
-          habits: Array.isArray(parsed.habits) && parsed.habits.length ? parsed.habits : base.habits,
+          morningRitual: Array.isArray(parsed.morningRitual) && parsed.morningRitual.length ? parsed.morningRitual : base.morningRitual,
+          nightRitual: Array.isArray(parsed.nightRitual) && parsed.nightRitual.length ? parsed.nightRitual : base.nightRitual,
           waterMl: typeof parsed.waterMl === 'number' ? parsed.waterMl : 0,
           steps: typeof parsed.steps === 'number' ? parsed.steps : 0,
-          sleepHrs: typeof parsed.sleepHrs === 'number' ? parsed.sleepHrs : 0
+          sleepHrs: typeof parsed.sleepHrs === 'number' ? parsed.sleepHrs : 0,
+          sleepQual: typeof parsed.sleepQual === 'number' ? parsed.sleepQual : 0,
+          jointFlag: Boolean(parsed.jointFlag)
         };
       } catch (e) {
         return cloneDefault();
@@ -430,6 +440,37 @@
     let state = loadState();
     let editingExId = null;
     let draftSets = null;
+
+    function getMacroTotals() {
+      const doneMeals = state.meals.filter(m => m.done);
+      const totals = { kcal: 0, p: 0, c: 0, f: 0 };
+      [...doneMeals, ...state.snacks].forEach(i => {
+        totals.kcal += Number(i.kcal) || 0;
+        totals.p += Number(i.p) || 0;
+        totals.c += Number(i.c) || 0;
+        totals.f += Number(i.f) || 0;
+      });
+      return totals;
+    }
+
+    function getCoachFlags() {
+      const flags = [];
+      const totals = getMacroTotals();
+      if (totals.p < state.targets.p * 0.75) flags.push(`Protein behind (${totals.p}g / ${state.targets.p}g). Size requires hitting the floor.`);
+      if (state.waterMl < 2000) flags.push(`Hydration low (${(state.waterMl / 1000).toFixed(2)}L). Pump and recovery suffer dry.`);
+      if (state.sleepHrs > 0 && state.sleepHrs < 7) flags.push(`Sleep short (${state.sleepHrs}h). Under 7h tanks strength and appetite control.`);
+      if (state.steps > 0 && state.steps < 6000) flags.push(`Steps low (${state.steps}). Stubborn waist fat needs NEAT.`);
+      if (state.jointFlag) flags.push(`Joint/deload tax active — cap ego lifting and protect shoulders/elbows/back.`);
+      const entries = state.weighIns;
+      if (entries.length >= 2) {
+        const prev = entries[entries.length - 2];
+        const curr = entries[entries.length - 1];
+        const wDelta = parseFloat(stripKg(curr.weight)) - parseFloat(stripKg(prev.weight));
+        const waistDelta = (parseFloat(curr.waist) || 0) - (parseFloat(prev.waist) || 0);
+        if (wDelta > 0.6 && waistDelta >= 1) flags.push(`Waist jumped +${waistDelta}cm with +${wDelta.toFixed(1)}kg — tighten calories/carbs.`);
+      }
+      return flags;
+    }
 
     function render() {
       const todayW = state.workouts[TODAY_IDX];
@@ -504,14 +545,7 @@
     }
 
     function renderMacros() {
-      const doneMeals = state.meals.filter(m => m.done);
-      const totals = { kcal: 0, p: 0, c: 0, f: 0 };
-      [...doneMeals, ...state.snacks].forEach(i => {
-        totals.kcal += Number(i.kcal) || 0;
-        totals.p += Number(i.p) || 0;
-        totals.c += Number(i.c) || 0;
-        totals.f += Number(i.f) || 0;
-      });
+      const totals = getMacroTotals();
       const pct = (v, t) => Math.min(100, Math.round((v / t) * 100));
       const t = state.targets;
       return `
@@ -576,6 +610,7 @@
       const waterL = (state.waterMl / 1000).toFixed(2);
       const goalL = (state.targets.waterMl / 1000).toFixed(1);
       const waterPct = Math.min(100, Math.round((state.waterMl / state.targets.waterMl) * 100));
+      const flags = getCoachFlags();
       const latestExtras = [
         latest && latest.waist ? `Waist ${latest.waist}cm` : null,
         latest && latest.chest ? `Chest ${latest.chest}cm` : null,
@@ -585,18 +620,45 @@
       return `
         <div class="banner">
           <div>
-            <span class="tag">6ft • 36yo • Summer Recomp</span>
+            <span class="tag">6ft • 36yo • Thor Prep</span>
             <h2>${latest ? latest.weight : '—'}</h2>
             <p>${latestExtras || 'Log morning weight + waist/chest/arms weekly.'}</p>
           </div>
+          <button class="btn ${state.jointFlag ? 'btn-warn' : ''}" onclick="toggleJoint()">
+            ${state.jointFlag ? '⚠ Joint Tax' : 'Joints OK'}
+          </button>
         </div>
+
+        <div class="audit-box ${flags.length ? 'flag' : 'ok'}">
+          <div class="macro-label" style="color:${flags.length ? '#fca5a5' : 'var(--accent)'};">
+            ${flags.length ? 'Coach Audit — Standards Missed' : 'Coach Audit — On Standard'}
+          </div>
+          ${flags.length
+            ? `<ul>${flags.map(f => `<li>${f}</li>`).join('')}</ul>`
+            : `<p style="margin:6px 0 0;font-size:13px;">Protein, hydration, sleep, and joint status are all working in your favour.</p>`}
+        </div>
+
         <div class="card">
           <div class="card-head" style="margin-bottom:8px;">
             <div>
-              <h3 class="ex-title">Daily Accountability</h3>
-              <p class="ex-sub">Water, steps, sleep & recovery habits</p>
+              <h3 class="ex-title">Morning Protocol</h3>
+              <p class="ex-sub">Wake-up baseline, hydration & stacks</p>
             </div>
-            <button class="btn btn-sm" onclick="resetHabits()">Reset Day</button>
+            <button class="btn btn-sm" onclick="resetRitual('morningRitual')">Reset Morning</button>
+          </div>
+          ${state.morningRitual.map(h => `
+            <div class="meal-item">
+              <button class="check-btn ${h.done ? 'active' : ''}" onclick="toggleRitual('morningRitual','${h.id}')">✓</button>
+              <div class="meal-copy"><h4>${h.label}</h4></div>
+            </div>`).join('')}
+        </div>
+
+        <div class="card">
+          <div class="card-head" style="margin-bottom:8px;">
+            <div>
+              <h3 class="ex-title">Hydration & Steps</h3>
+              <p class="ex-sub">Daily NEAT & recovery floor</p>
+            </div>
           </div>
           <div class="water-row">
             <div>
@@ -610,16 +672,31 @@
             </div>
           </div>
           <div class="bar" style="margin-bottom:12px;"><div style="width:${waterPct}%;background:var(--blue)"></div></div>
-          <div class="quick-grid" style="margin-bottom:10px;">
-            <input id="steps-input" class="text-input" inputmode="numeric" value="${state.steps || ''}" placeholder="Steps today (goal 8000)" onchange="saveRecovery()" />
-            <input id="sleep-input" class="text-input" inputmode="decimal" value="${state.sleepHrs || ''}" placeholder="Sleep hrs (goal 7.5)" onchange="saveRecovery()" />
+          <input id="steps-input" class="text-input" inputmode="numeric" value="${state.steps || ''}" placeholder="Steps today (goal 8000)" onchange="saveRecovery()" />
+        </div>
+
+        <div class="card">
+          <div class="card-head" style="margin-bottom:8px;">
+            <div>
+              <h3 class="ex-title">Night Protocol & Sleep</h3>
+              <p class="ex-sub">Where muscle & hormones actually rebuild</p>
+            </div>
+            <button class="btn btn-sm" onclick="resetRitual('nightRitual')">Reset Night</button>
           </div>
-          ${state.habits.map(h => `
+          <div style="margin-bottom:10px;">
+            <input id="sleep-input" class="text-input" inputmode="decimal" value="${state.sleepHrs || ''}" placeholder="Sleep hours (goal 7.5+)" onchange="saveRecovery()" />
+            <div class="macro-label" style="margin-top:10px;">Sleep Quality (1–5)</div>
+            <div class="qual-row">
+              ${[1,2,3,4,5].map(n => `<button class="qual-btn ${state.sleepQual === n ? 'active' : ''}" onclick="setSleepQual(${n})">${n}</button>`).join('')}
+            </div>
+          </div>
+          ${state.nightRitual.map(h => `
             <div class="meal-item">
-              <button class="check-btn ${h.done ? 'active' : ''}" onclick="toggleHabit('${h.id}')">✓</button>
+              <button class="check-btn ${h.done ? 'active' : ''}" onclick="toggleRitual('nightRitual','${h.id}')">✓</button>
               <div class="meal-copy"><h4>${h.label}</h4></div>
             </div>`).join('')}
         </div>
+
         <div class="card">
           <h3 class="ex-title" style="margin-bottom:8px;">Log Weigh-In & Measurements</h3>
           <div style="display:flex;gap:8px;margin-bottom:8px;">
@@ -632,6 +709,7 @@
             <input id="wi-arms" class="text-input" inputmode="decimal" placeholder="Arms cm" />
           </div>
         </div>
+
         <div class="card">
           <h3 class="ex-title" style="margin-bottom:8px;">History</h3>
           ${[...state.weighIns].reverse().map(i => {
@@ -646,9 +724,7 @@
 
     function startEdit(exId) {
       const ex = state.workouts[TODAY_IDX].exercises.find(e => e.id === exId);
-      editingExId = exId;
-      draftSets = JSON.parse(JSON.stringify(ex.sets));
-      render();
+      editingExId = exId; draftSets = JSON.parse(JSON.stringify(ex.sets)); render();
     }
     function cancelEdit() { editingExId = null; draftSets = null; render(); }
     function updateDraft(idx, field, val) { if (draftSets) draftSets[idx][field] = val; }
@@ -656,18 +732,14 @@
     function saveEdit(exId) {
       const ex = state.workouts[TODAY_IDX].exercises.find(e => e.id === exId);
       ex.sets = draftSets.map(s => ({ w: formatKg(s.w), r: String(s.r || '').replace(/[^\d]/g, ''), d: Boolean(s.d) }));
-      editingExId = null; draftSets = null;
-      saveState(); showToast('Exercise saved!'); render();
+      editingExId = null; draftSets = null; saveState(); showToast('Exercise saved!'); render();
     }
     function toggleFinish() {
-      const w = state.workouts[TODAY_IDX];
-      w.finished = !w.finished;
+      const w = state.workouts[TODAY_IDX]; w.finished = !w.finished;
       saveState(); showToast(w.finished ? 'Workout finished!' : 'Workout reopened'); render();
     }
     function toggleMeal(id) {
-      const m = state.meals.find(x => x.id === id);
-      if (m) m.done = !m.done;
-      saveState(); render();
+      const m = state.meals.find(x => x.id === id); if (m) m.done = !m.done; saveState(); render();
     }
     function calculateSnack() {
       const line = document.getElementById('sn-name').value.trim();
@@ -678,16 +750,13 @@
       document.getElementById('sn-p').value = res.p || '';
       document.getElementById('sn-c').value = res.c || '';
       document.getElementById('sn-f').value = res.f || '';
-      if (res.missed.length) {
-        hint.textContent = `Estimated ${res.matched.length} item(s). Couldn't recognise: ${res.missed.join(', ')} — tweak totals if needed.`;
-      } else {
-        hint.textContent = `Estimated: ${res.kcal} kcal • ${res.p}g P • ${res.c}g C • ${res.f}g F. Tap Add Food to log.`;
-      }
+      hint.textContent = res.missed.length
+        ? `Estimated ${res.matched.length} item(s). Unrecognised: ${res.missed.join(', ')}.`
+        : `Estimated: ${res.kcal} kcal • ${res.p}g P • ${res.c}g C • ${res.f}g F.`;
       showToast('Macros calculated!');
     }
     function addSnack() {
-      const name = document.getElementById('sn-name').value.trim();
-      if (!name) return;
+      const name = document.getElementById('sn-name').value.trim(); if (!name) return;
       state.snacks.push({
         id: 'sn' + Date.now(), name,
         kcal: Number(document.getElementById('sn-kcal').value) || 0,
@@ -698,37 +767,30 @@
       saveState(); showToast('Food added!'); render();
     }
     function removeSnack(id) { state.snacks = state.snacks.filter(s => s.id !== id); saveState(); render(); }
-    function addWater(delta) {
-      state.waterMl = Math.max(0, (state.waterMl || 0) + delta);
-      saveState(); render();
-    }
+    function addWater(delta) { state.waterMl = Math.max(0, (state.waterMl || 0) + delta); saveState(); render(); }
     function saveRecovery() {
       const sEl = document.getElementById('steps-input');
       const slEl = document.getElementById('sleep-input');
       state.steps = sEl ? (parseInt(sEl.value, 10) || 0) : state.steps;
       state.sleepHrs = slEl ? (parseFloat(slEl.value) || 0) : state.sleepHrs;
-      saveState();
-      showToast('Recovery saved!');
+      saveState(); showToast('Logged!'); render();
     }
-    function toggleHabit(id) {
-      const h = state.habits.find(x => x.id === id);
-      if (h) h.done = !h.done;
-      saveState(); render();
+    function setSleepQual(n) { state.sleepQual = n; saveState(); render(); }
+    function toggleJoint() { state.jointFlag = !state.jointFlag; saveState(); render(); }
+    function toggleRitual(key, id) {
+      const item = state[key].find(x => x.id === id); if (item) item.done = !item.done; saveState(); render();
     }
-    function resetHabits() {
-      state.waterMl = 0;
-      state.steps = 0;
-      state.sleepHrs = 0;
-      state.habits.forEach(h => { h.done = false; });
-      saveState(); showToast('Daily accountability reset'); render();
+    function resetRitual(key) {
+      state[key].forEach(x => { x.done = false; });
+      if (key === 'morningRitual') state.waterMl = 0;
+      if (key === 'nightRitual') { state.sleepHrs = 0; state.sleepQual = 0; }
+      saveState(); showToast('Protocol reset'); render();
     }
     function addWeighIn() {
-      const val = formatKg(document.getElementById('wi-input').value);
-      if (!val) return;
+      const val = formatKg(document.getElementById('wi-input').value); if (!val) return;
       const d = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
       state.weighIns.push({
-        date: d,
-        weight: val,
+        date: d, weight: val,
         waist: (document.getElementById('wi-waist')?.value || '').trim(),
         chest: (document.getElementById('wi-chest')?.value || '').trim(),
         arms: (document.getElementById('wi-arms')?.value || '').trim()
@@ -738,9 +800,7 @@
 
     document.querySelectorAll('nav button').forEach(btn => {
       btn.addEventListener('click', () => {
-        state.activeTab = btn.dataset.tab;
-        editingExId = null;
-        saveState(); render();
+        state.activeTab = btn.dataset.tab; editingExId = null; saveState(); render();
       });
     });
 
