@@ -48,6 +48,10 @@
       border: 1px solid rgba(16,185,129,0.3);
       white-space: nowrap;
     }
+    .badge.warn {
+      background: rgba(245,158,11,0.14); color: #fcd34d;
+      border-color: rgba(245,158,11,0.35);
+    }
     main {
       padding: 14px 14px calc(92px + env(safe-area-inset-bottom, 0px));
       max-width: 600px; margin: 0 auto;
@@ -56,7 +60,7 @@
       background: linear-gradient(135deg, #161b22, #1b2824);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 14px; margin-bottom: 14px;
+      padding: 14px; margin-bottom: 12px;
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
     }
     .banner .tag {
@@ -202,6 +206,7 @@
     }
     .audit-box.flag { border-color: rgba(239,68,68,0.45); background: rgba(239,68,68,0.08); }
     .audit-box.ok { border-color: rgba(16,185,129,0.45); background: rgba(16,185,129,0.08); }
+    .audit-box.gate { border-color: rgba(245,158,11,0.5); background: rgba(245,158,11,0.09); }
     .audit-box ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
     .day-row {
       display: flex; justify-content: space-between; align-items: center;
@@ -216,17 +221,17 @@
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border-top: 1px solid var(--border);
-      display: grid; grid-template-columns: repeat(4, 1fr);
-      padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      padding: 8px 6px calc(8px + env(safe-area-inset-bottom, 0px));
     }
     nav button {
       background: none; border: none; color: var(--muted);
-      font-size: 11px; font-weight: 600; padding: 6px 4px;
+      font-size: 10px; font-weight: 600; padding: 6px 2px;
       display: flex; flex-direction: column; align-items: center; gap: 3px;
       border-radius: 10px; cursor: pointer;
     }
     nav button.active { color: var(--accent); background: var(--accent-dim); }
-    nav .icon { font-size: 18px; line-height: 1; }
+    nav .icon { font-size: 17px; line-height: 1; }
     .toast {
       position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%);
       background: var(--accent); color: #052e16;
@@ -250,7 +255,8 @@
   <main id="app"></main>
 
   <nav>
-    <button data-tab="workout" class="active"><span class="icon">🏋️</span>Workout</button>
+    <button data-tab="home" class="active"><span class="icon">🏠</span>Home</button>
+    <button data-tab="workout"><span class="icon">🏋️</span>Workout</button>
     <button data-tab="macros"><span class="icon">🥩</span>Macros</button>
     <button data-tab="schedule"><span class="icon">📅</span>Schedule</button>
     <button data-tab="checkin"><span class="icon">⚖️</span>Check-In</button>
@@ -259,10 +265,12 @@
   <div class="toast" id="toast">Saved!</div>
 
   <script>
-    const STORAGE_KEY = 'ppl_standalone_v1';
+    const STORAGE_KEY = 'ppl_standalone_v2';
+    const LEGACY_KEY = 'ppl_standalone_v1';
     const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const TODAY_IDX = new Date().getDay();
     const TODAY_NAME = DAYS[TODAY_IDX];
+    const TODAY_DATE_KEY = new Date().toISOString().slice(0, 10);
 
     function stripKg(val) { return String(val || '').replace(/kg/gi, '').trim(); }
     function formatKg(val) {
@@ -337,7 +345,9 @@
     }
 
     const DEFAULT_STATE = {
-      activeTab: 'workout',
+      dayKey: TODAY_DATE_KEY,
+      activeTab: 'home',
+      gateBypassed: false,
       targets: { kcal: 2700, p: 210, c: 240, f: 95, waterMl: 3000, steps: 8000, sleepHrs: 7.5 },
       workouts: {
         0: {
@@ -387,11 +397,11 @@
       sleepHrs: 0,
       sleepQual: 0,
       jointFlag: false,
-      morningRitual: [
-        { id: 'mr1', label: 'Fasted weigh-in (kg) + waist check', done: false },
-        { id: 'mr2', label: 'Water + electrolytes before caffeine', done: false },
-        { id: 'mr3', label: 'Creatine + morning vitamins', done: false },
-        { id: 'mr4', label: 'Protein-first breakfast anchor', done: false }
+      morningGate: [
+        { id: 'mg1', label: 'Fasted weigh-in (kg) + waist check', done: false },
+        { id: 'mg2', label: 'Water + electrolytes before caffeine', done: false },
+        { id: 'mg3', label: 'Creatine + morning vitamins', done: false },
+        { id: 'mg4', label: 'Last night sleep logged below', done: false }
       ],
       nightRitual: [
         { id: 'nr1', label: 'Evening stack (magnesium / zinc)', done: false },
@@ -406,16 +416,19 @@
 
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY);
         if (!raw) return cloneDefault();
         const parsed = JSON.parse(raw);
         const base = cloneDefault();
-        return {
+        const merged = {
           ...base,
           ...parsed,
+          activeTab: 'home',
           targets: { ...base.targets, ...(parsed.targets || {}) },
           workouts: { ...base.workouts, ...(parsed.workouts || {}) },
-          morningRitual: Array.isArray(parsed.morningRitual) && parsed.morningRitual.length ? parsed.morningRitual : base.morningRitual,
+          morningGate: Array.isArray(parsed.morningGate) && parsed.morningGate.length
+            ? parsed.morningGate
+            : (Array.isArray(parsed.morningRitual) && parsed.morningRitual.length ? parsed.morningRitual : base.morningGate),
           nightRitual: Array.isArray(parsed.nightRitual) && parsed.nightRitual.length ? parsed.nightRitual : base.nightRitual,
           waterMl: typeof parsed.waterMl === 'number' ? parsed.waterMl : 0,
           steps: typeof parsed.steps === 'number' ? parsed.steps : 0,
@@ -423,6 +436,19 @@
           sleepQual: typeof parsed.sleepQual === 'number' ? parsed.sleepQual : 0,
           jointFlag: Boolean(parsed.jointFlag)
         };
+        if (parsed.dayKey && parsed.dayKey !== TODAY_DATE_KEY) {
+          merged.dayKey = TODAY_DATE_KEY;
+          merged.gateBypassed = false;
+          merged.waterMl = 0;
+          merged.steps = 0;
+          merged.sleepHrs = 0;
+          merged.sleepQual = 0;
+          merged.meals = merged.meals.map(m => ({ ...m, done: false }));
+          merged.snacks = [];
+          merged.morningGate = merged.morningGate.map(g => ({ ...g, done: false }));
+          merged.nightRitual = merged.nightRitual.map(r => ({ ...r, done: false }));
+        }
+        return merged;
       } catch (e) {
         return cloneDefault();
       }
@@ -441,6 +467,15 @@
     let editingExId = null;
     let draftSets = null;
 
+    function isMorningGateComplete() {
+      const checksDone = state.morningGate.every(g => g.done);
+      return checksDone && state.sleepHrs > 0;
+    }
+
+    function canAccessDayModules() {
+      return isMorningGateComplete() || state.gateBypassed;
+    }
+
     function getMacroTotals() {
       const doneMeals = state.meals.filter(m => m.done);
       const totals = { kcal: 0, p: 0, c: 0, f: 0 };
@@ -456,19 +491,11 @@
     function getCoachFlags() {
       const flags = [];
       const totals = getMacroTotals();
-      if (totals.p < state.targets.p * 0.75) flags.push(`Protein behind (${totals.p}g / ${state.targets.p}g). Size requires hitting the floor.`);
-      if (state.waterMl < 2000) flags.push(`Hydration low (${(state.waterMl / 1000).toFixed(2)}L). Pump and recovery suffer dry.`);
-      if (state.sleepHrs > 0 && state.sleepHrs < 7) flags.push(`Sleep short (${state.sleepHrs}h). Under 7h tanks strength and appetite control.`);
-      if (state.steps > 0 && state.steps < 6000) flags.push(`Steps low (${state.steps}). Stubborn waist fat needs NEAT.`);
-      if (state.jointFlag) flags.push(`Joint/deload tax active — cap ego lifting and protect shoulders/elbows/back.`);
-      const entries = state.weighIns;
-      if (entries.length >= 2) {
-        const prev = entries[entries.length - 2];
-        const curr = entries[entries.length - 1];
-        const wDelta = parseFloat(stripKg(curr.weight)) - parseFloat(stripKg(prev.weight));
-        const waistDelta = (parseFloat(curr.waist) || 0) - (parseFloat(prev.waist) || 0);
-        if (wDelta > 0.6 && waistDelta >= 1) flags.push(`Waist jumped +${waistDelta}cm with +${wDelta.toFixed(1)}kg — tighten calories/carbs.`);
-      }
+      if (totals.p < state.targets.p * 0.75) flags.push(`Protein behind (${totals.p}g / ${state.targets.p}g).`);
+      if (state.waterMl < 2000) flags.push(`Hydration low (${(state.waterMl / 1000).toFixed(2)}L).`);
+      if (state.sleepHrs > 0 && state.sleepHrs < 7) flags.push(`Sleep short (${state.sleepHrs}h). Under 7h tanks recovery.`);
+      if (state.steps > 0 && state.steps < 6000) flags.push(`Steps low (${state.steps}).`);
+      if (state.jointFlag) flags.push(`Joint/deload tax active — protect shoulders, elbows & back.`);
       return flags;
     }
 
@@ -477,78 +504,162 @@
       document.getElementById('header-sub').textContent = `${TODAY_NAME} • ${todayW.title}`;
       document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === state.activeTab));
       const app = document.getElementById('app');
+      if (state.activeTab === 'home') app.innerHTML = renderHome();
       if (state.activeTab === 'workout') app.innerHTML = renderWorkout();
       if (state.activeTab === 'macros') app.innerHTML = renderMacros();
       if (state.activeTab === 'schedule') app.innerHTML = renderSchedule();
       if (state.activeTab === 'checkin') app.innerHTML = renderCheckin();
     }
 
+    function renderGateNotice(sectionName) {
+      return `
+        <div class="audit-box gate">
+          <div class="macro-label" style="color:#fcd34d;">Morning Gate Incomplete</div>
+          <p style="margin:6px 0 10px;font-size:13px;line-height:1.45;">
+            Tick off your Morning Gate items and log last night's sleep hours before diving into ${sectionName}—or bypass for now.
+          </p>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-primary btn-sm" onclick="goTab('checkin')">Complete Morning Gate</button>
+            <button class="btn btn-sm" onclick="bypassGate()">Unlock Anyway</button>
+          </div>
+        </div>`;
+    }
+
+    function renderHome() {
+      const todayW = state.workouts[TODAY_IDX];
+      const nextIdx = (TODAY_IDX + 1) % 7;
+      const nextW = state.workouts[nextIdx];
+      const totals = getMacroTotals();
+      const gateDone = isMorningGateComplete();
+      const flags = getCoachFlags();
+      const doneSets = (todayW.exercises || []).reduce((acc, ex) => acc + ex.sets.filter(s => s.d).length, 0);
+      const totalSets = (todayW.exercises || []).reduce((acc, ex) => acc + ex.sets.length, 0);
+      const latest = state.weighIns[state.weighIns.length - 1];
+
+      return `
+        <div class="banner">
+          <div>
+            <span class="tag">Daily Briefing • ${TODAY_NAME}</span>
+            <h2>${latest ? latest.weight : '100.1kg'}</h2>
+            <p>6ft • 36yo • Summer Thor Prep</p>
+          </div>
+          <div class="badge ${gateDone ? '' : 'warn'}">${gateDone ? 'Gate Clear' : 'Morning Gate'}</div>
+        </div>
+
+        ${!gateDone && !state.gateBypassed ? renderGateNotice("today's workout & meals") : ''}
+
+        <div class="macro-grid">
+          <div class="macro-box">
+            <div class="macro-label">Calories Today</div>
+            <div class="macro-val">${totals.kcal} <span>/ ${state.targets.kcal}</span></div>
+            <div class="bar"><div style="width:${Math.min(100, Math.round((totals.kcal / state.targets.kcal) * 100))}%;background:var(--accent)"></div></div>
+          </div>
+          <div class="macro-box">
+            <div class="macro-label">Protein Today</div>
+            <div class="macro-val">${totals.p}g <span>/ ${state.targets.p}g</span></div>
+            <div class="bar"><div style="width:${Math.min(100, Math.round((totals.p / state.targets.p) * 100))}%;background:var(--blue)"></div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head" style="margin-bottom:6px;">
+            <div>
+              <h3 class="ex-title">Today: ${todayW.title}</h3>
+              <p class="ex-sub">${todayW.finished ? 'Finished' : `${doneSets}/${totalSets} sets logged`} • Water: ${(state.waterMl / 1000).toFixed(2)}L • Sleep: ${state.sleepHrs ? state.sleepHrs + 'h' : '—'}</p>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="goTab('workout')">Open</button>
+          </div>
+          <p class="ex-sub" style="margin-top:8px;">Up next: <strong style="color:var(--text);">${DAYS[nextIdx]} — ${nextW.title}</strong> (${nextW.sub})</p>
+        </div>
+
+        <div class="audit-box ${flags.length ? 'flag' : 'ok'}">
+          <div class="macro-label" style="color:${flags.length ? '#fca5a5' : 'var(--accent)'};">
+            ${flags.length ? 'Coach Audit — Watchouts' : 'Coach Audit — On Track'}
+          </div>
+          ${flags.length
+            ? `<ul>${flags.map(f => `<li>${f}</li>`).join('')}</ul>`
+            : `<p style="margin:6px 0 0;font-size:13px;">No major red flags right now. Keep executing.</p>`}
+        </div>`;
+    }
+
     function renderWorkout() {
       const w = state.workouts[TODAY_IDX];
-      if (!w.exercises.length) {
-        return `<div class="banner"><div><span class="tag">${TODAY_NAME}</span><h2>${w.title}</h2><p>${w.sub}</p></div></div>
-                <div class="card"><p style="margin:0;color:var(--muted);font-size:13px;">No exercises set up for ${w.title} yet.</p></div>`;
-      }
-      const exHtml = w.exercises.map(ex => {
-        const isEditing = editingExId === ex.id;
-        const sets = isEditing ? draftSets : ex.sets;
-        const e1rm = bestE1RM(ex.sets);
-        const rows = sets.map((s, idx) => {
-          if (isEditing) {
-            return `<div class="set-row ${s.d ? 'done' : ''}">
-              <div class="set-num">${idx + 1}</div>
-              <div class="input-wrap">
-                <input type="text" inputmode="decimal" value="${stripKg(s.w)}" placeholder="0" onchange="updateDraft(${idx},'w',this.value)" />
-                <span class="unit">kg</span>
+      const gated = !canAccessDayModules();
+      const exHtml = !w.exercises.length
+        ? `<div class="card"><p style="margin:0;color:var(--muted);font-size:13px;">No exercises set up for ${w.title} yet.</p></div>`
+        : w.exercises.map(ex => {
+            const isEditing = editingExId === ex.id;
+            const sets = isEditing ? draftSets : ex.sets;
+            const e1rm = bestE1RM(ex.sets);
+            const rows = sets.map((s, idx) => {
+              if (isEditing) {
+                return `<div class="set-row ${s.d ? 'done' : ''}">
+                  <div class="set-num">${idx + 1}</div>
+                  <div class="input-wrap">
+                    <input type="text" inputmode="decimal" value="${stripKg(s.w)}" placeholder="0" onchange="updateDraft(${idx},'w',this.value)" />
+                    <span class="unit">kg</span>
+                  </div>
+                  <input class="rep-input" type="text" inputmode="numeric" value="${s.r}" placeholder="Reps" onchange="updateDraft(${idx},'r',this.value)" />
+                  <button class="check-btn ${s.d ? 'active' : ''}" onclick="toggleDraftDone(${idx})">✓</button>
+                </div>`;
+              }
+              return `<div class="set-row ${s.d ? 'done' : ''}">
+                <div class="set-num">${idx + 1}</div>
+                <div class="val-box">${s.w || '—'}</div>
+                <div class="val-box">${s.r ? s.r + ' reps' : '—'}</div>
+                <div class="check-btn ${s.d ? 'active' : ''}" style="cursor:default;opacity:${s.d ? 1 : 0.35}">✓</div>
+              </div>`;
+            }).join('');
+
+            return `<div class="card">
+              <div class="card-head">
+                <div>
+                  <h3 class="ex-title">${ex.name}</h3>
+                  <p class="ex-sub">${ex.note}</p>
+                  ${e1rm ? `<span class="pr-pill">Est. 1RM: ${e1rm}</span>` : ''}
+                </div>
+                ${isEditing
+                  ? `<div class="edit-actions">
+                       <button class="btn btn-sm" onclick="cancelEdit()">Cancel</button>
+                       <button class="btn btn-primary btn-sm" onclick="saveEdit('${ex.id}')">Save</button>
+                     </div>`
+                  : `<button class="btn btn-sm" onclick="startEdit('${ex.id}')">Edit</button>`}
               </div>
-              <input class="rep-input" type="text" inputmode="numeric" value="${s.r}" placeholder="Reps" onchange="updateDraft(${idx},'r',this.value)" />
-              <button class="check-btn ${s.d ? 'active' : ''}" onclick="toggleDraftDone(${idx})">✓</button>
+              <div class="col-headers"><div>Set</div><div>Weight</div><div>Reps</div><div>Done</div></div>
+              ${rows}
             </div>`;
-          }
-          return `<div class="set-row ${s.d ? 'done' : ''}">
-            <div class="set-num">${idx + 1}</div>
-            <div class="val-box">${s.w || '—'}</div>
-            <div class="val-box">${s.r ? s.r + ' reps' : '—'}</div>
-            <div class="check-btn ${s.d ? 'active' : ''}" style="cursor:default;opacity:${s.d ? 1 : 0.35}">✓</div>
-          </div>`;
-        }).join('');
+          }).join('');
 
-        return `<div class="card">
-          <div class="card-head">
-            <div>
-              <h3 class="ex-title">${ex.name}</h3>
-              <p class="ex-sub">${ex.note}</p>
-              ${e1rm ? `<span class="pr-pill">Est. 1RM: ${e1rm}</span>` : ''}
-            </div>
-            ${isEditing
-              ? `<div class="edit-actions">
-                   <button class="btn btn-sm" onclick="cancelEdit()">Cancel</button>
-                   <button class="btn btn-primary btn-sm" onclick="saveEdit('${ex.id}')">Save</button>
-                 </div>`
-              : `<button class="btn btn-sm" onclick="startEdit('${ex.id}')">Edit</button>`}
+      return `
+        ${gated ? renderGateNotice('your workout') : ''}
+        <div class="banner">
+          <div>
+            <span class="tag">Locked to ${TODAY_NAME}</span>
+            <h2>${w.title}</h2>
+            <p>${w.sub}</p>
           </div>
-          <div class="col-headers"><div>Set</div><div>Weight</div><div>Reps</div><div>Done</div></div>
-          ${rows}
-        </div>`;
-      }).join('');
-
-      return `<div class="banner">
-        <div>
-          <span class="tag">Locked to ${TODAY_NAME}</span>
-          <h2>${w.title}</h2>
-          <p>${w.sub}</p>
-        </div>
-        <button class="btn ${w.finished ? 'btn-primary' : ''}" onclick="toggleFinish()">
-          ${w.finished ? '✓ Finished' : 'Finish Day'}
-        </button>
-      </div>${exHtml}`;
+          <button class="btn ${w.finished ? 'btn-primary' : ''}" onclick="toggleFinish()">
+            ${w.finished ? '✓ Finished' : 'Finish Day'}
+          </button>
+        </div>${exHtml}`;
     }
 
     function renderMacros() {
       const totals = getMacroTotals();
       const pct = (v, t) => Math.min(100, Math.round((v / t) * 100));
       const t = state.targets;
+      const isRest = TODAY_IDX === 6;
+      const gated = !canAccessDayModules();
+
       return `
+        ${gated ? renderGateNotice('your meals') : ''}
+        <div class="banner">
+          <div>
+            <span class="tag">${isRest ? 'Rest Day Protocol' : 'Training Day Protocol'}</span>
+            <h2>${TODAY_NAME} Macros</h2>
+            <p>${isRest ? 'Lower carb/fat priority on recovery days—keep protein at 210g.' : 'Base meal plan for heavy recomp—swap/adjust portions as needed.'}</p>
+          </div>
+        </div>
         <div class="macro-grid">
           <div class="macro-box"><div class="macro-label">Calories</div><div class="macro-val">${totals.kcal} <span>/ ${t.kcal}</span></div><div class="bar"><div style="width:${pct(totals.kcal,t.kcal)}%;background:var(--accent)"></div></div></div>
           <div class="macro-box"><div class="macro-label">Protein</div><div class="macro-val">${totals.p}g <span>/ ${t.p}g</span></div><div class="bar"><div style="width:${pct(totals.p,t.p)}%;background:var(--blue)"></div></div></div>
@@ -610,7 +721,6 @@
       const waterL = (state.waterMl / 1000).toFixed(2);
       const goalL = (state.targets.waterMl / 1000).toFixed(1);
       const waterPct = Math.min(100, Math.round((state.waterMl / state.targets.waterMl) * 100));
-      const flags = getCoachFlags();
       const latestExtras = [
         latest && latest.waist ? `Waist ${latest.waist}cm` : null,
         latest && latest.chest ? `Chest ${latest.chest}cm` : null,
@@ -629,26 +739,24 @@
           </button>
         </div>
 
-        <div class="audit-box ${flags.length ? 'flag' : 'ok'}">
-          <div class="macro-label" style="color:${flags.length ? '#fca5a5' : 'var(--accent)'};">
-            ${flags.length ? 'Coach Audit — Standards Missed' : 'Coach Audit — On Standard'}
-          </div>
-          ${flags.length
-            ? `<ul>${flags.map(f => `<li>${f}</li>`).join('')}</ul>`
-            : `<p style="margin:6px 0 0;font-size:13px;">Protein, hydration, sleep, and joint status are all working in your favour.</p>`}
-        </div>
-
         <div class="card">
           <div class="card-head" style="margin-bottom:8px;">
             <div>
-              <h3 class="ex-title">Morning Protocol</h3>
-              <p class="ex-sub">Wake-up baseline, hydration & stacks</p>
+              <h3 class="ex-title">Morning Gate (Before Day Starts)</h3>
+              <p class="ex-sub">Log last night's sleep + wake-up checks</p>
             </div>
-            <button class="btn btn-sm" onclick="resetRitual('morningRitual')">Reset Morning</button>
+            <button class="btn btn-sm" onclick="resetMorning()">Reset Morning</button>
           </div>
-          ${state.morningRitual.map(h => `
+          <div style="margin-bottom:10px;">
+            <input id="sleep-input" class="text-input" inputmode="decimal" value="${state.sleepHrs || ''}" placeholder="Sleep hours last night (goal 7.5+)" onchange="saveRecovery()" />
+            <div class="macro-label" style="margin-top:10px;">Sleep Quality (1–5)</div>
+            <div class="qual-row">
+              ${[1,2,3,4,5].map(n => `<button class="qual-btn ${state.sleepQual === n ? 'active' : ''}" onclick="setSleepQual(${n})">${n}</button>`).join('')}
+            </div>
+          </div>
+          ${state.morningGate.map(h => `
             <div class="meal-item">
-              <button class="check-btn ${h.done ? 'active' : ''}" onclick="toggleRitual('morningRitual','${h.id}')">✓</button>
+              <button class="check-btn ${h.done ? 'active' : ''}" onclick="toggleGateItem('${h.id}')">✓</button>
               <div class="meal-copy"><h4>${h.label}</h4></div>
             </div>`).join('')}
         </div>
@@ -678,21 +786,14 @@
         <div class="card">
           <div class="card-head" style="margin-bottom:8px;">
             <div>
-              <h3 class="ex-title">Night Protocol & Sleep</h3>
-              <p class="ex-sub">Where muscle & hormones actually rebuild</p>
+              <h3 class="ex-title">Night Wind-Down</h3>
+              <p class="ex-sub">Evening stack, kitchen cutoff & prep</p>
             </div>
-            <button class="btn btn-sm" onclick="resetRitual('nightRitual')">Reset Night</button>
-          </div>
-          <div style="margin-bottom:10px;">
-            <input id="sleep-input" class="text-input" inputmode="decimal" value="${state.sleepHrs || ''}" placeholder="Sleep hours (goal 7.5+)" onchange="saveRecovery()" />
-            <div class="macro-label" style="margin-top:10px;">Sleep Quality (1–5)</div>
-            <div class="qual-row">
-              ${[1,2,3,4,5].map(n => `<button class="qual-btn ${state.sleepQual === n ? 'active' : ''}" onclick="setSleepQual(${n})">${n}</button>`).join('')}
-            </div>
+            <button class="btn btn-sm" onclick="resetNight()">Reset Night</button>
           </div>
           ${state.nightRitual.map(h => `
             <div class="meal-item">
-              <button class="check-btn ${h.done ? 'active' : ''}" onclick="toggleRitual('nightRitual','${h.id}')">✓</button>
+              <button class="check-btn ${h.done ? 'active' : ''}" onclick="toggleNightItem('${h.id}')">✓</button>
               <div class="meal-copy"><h4>${h.label}</h4></div>
             </div>`).join('')}
         </div>
@@ -722,6 +823,8 @@
         </div>`;
     }
 
+    function goTab(tab) { state.activeTab = tab; editingExId = null; saveState(); render(); }
+    function bypassGate() { state.gateBypassed = true; saveState(); render(); }
     function startEdit(exId) {
       const ex = state.workouts[TODAY_IDX].exercises.find(e => e.id === exId);
       editingExId = exId; draftSets = JSON.parse(JSON.stringify(ex.sets)); render();
@@ -777,14 +880,20 @@
     }
     function setSleepQual(n) { state.sleepQual = n; saveState(); render(); }
     function toggleJoint() { state.jointFlag = !state.jointFlag; saveState(); render(); }
-    function toggleRitual(key, id) {
-      const item = state[key].find(x => x.id === id); if (item) item.done = !item.done; saveState(); render();
+    function toggleGateItem(id) {
+      const item = state.morningGate.find(x => x.id === id); if (item) item.done = !item.done; saveState(); render();
     }
-    function resetRitual(key) {
-      state[key].forEach(x => { x.done = false; });
-      if (key === 'morningRitual') state.waterMl = 0;
-      if (key === 'nightRitual') { state.sleepHrs = 0; state.sleepQual = 0; }
-      saveState(); showToast('Protocol reset'); render();
+    function toggleNightItem(id) {
+      const item = state.nightRitual.find(x => x.id === id); if (item) item.done = !item.done; saveState(); render();
+    }
+    function resetMorning() {
+      state.morningGate.forEach(x => { x.done = false; });
+      state.sleepHrs = 0; state.sleepQual = 0; state.gateBypassed = false;
+      saveState(); showToast('Morning Gate reset'); render();
+    }
+    function resetNight() {
+      state.nightRitual.forEach(x => { x.done = false; });
+      saveState(); showToast('Night Ritual reset'); render();
     }
     function addWeighIn() {
       const val = formatKg(document.getElementById('wi-input').value); if (!val) return;
@@ -799,9 +908,7 @@
     }
 
     document.querySelectorAll('nav button').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.activeTab = btn.dataset.tab; editingExId = null; saveState(); render();
-      });
+      btn.addEventListener('click', () => goTab(btn.dataset.tab));
     });
 
     render();
